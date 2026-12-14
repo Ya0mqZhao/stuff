@@ -19,12 +19,12 @@
 <body>
 <main>
   <h1>MATH151 cheat sheet</h1>
-  <p>Landscape, three tables across. Tap to save the Word file, then open it in Word.</p>
+  <p>Vertical page, three tables across, sized for the top half of the sheet. Tap to save the Word file.</p>
   <button id="go" disabled>Download Word file</button>
   <div id="note">loading…</div>
 </main>
 <script>
-const PARTS = ['parts/q1.txt','parts/q2.txt','parts/p1.txt','parts/p2.txt'];
+const PARTS = ['parts/n1.txt','parts/n2.txt','parts/n3.txt','parts/n4.txt'];
 const NAME = 'MATH151-cheat-sheet.docx';
 let blob = null;
 
@@ -33,7 +33,7 @@ async function build() {
   try {
     const texts = [];
     for (const p of PARTS) {
-      const r = await fetch(p + '?v=1', {cache: 'no-store'});
+      const r = await fetch(p + '?v=2', {cache: 'no-store'});
       if (!r.ok) throw new Error('missing ' + p);
       texts.push((await r.text()).replace(/\s+/g, ''));
     }
