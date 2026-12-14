@@ -19,12 +19,13 @@
 <body>
 <main>
   <h1>MATH151 cheat sheet</h1>
-  <p>Vertical page, three tables across, sized for the top half of the sheet. Tap to save the Word file.</p>
+  <p>Vertical page, two tables across, sized for the top half of the sheet. Tap to save the Word file.</p>
   <button id="go" disabled>Download Word file</button>
   <div id="note">loading…</div>
 </main>
 <script>
-const PARTS = ['parts/n1.txt','parts/n2.txt','parts/n3.txt','parts/n4.txt'];
+const PARTS = ['parts/s1.txt','parts/s2.txt','parts/s3.txt','parts/s4.txt'];
+const TAIL = 'dW1lbnQueG1sUEsFBgAAAAADAAMAuQAAABMMAAAAAA==';
 const NAME = 'MATH151-cheat-sheet.docx';
 let blob = null;
 
@@ -33,11 +34,11 @@ async function build() {
   try {
     const texts = [];
     for (const p of PARTS) {
-      const r = await fetch(p + '?v=2', {cache: 'no-store'});
+      const r = await fetch(p + '?v=3', {cache: 'no-store'});
       if (!r.ok) throw new Error('missing ' + p);
       texts.push((await r.text()).replace(/\s+/g, ''));
     }
-    const b64 = texts.join('');
+    const b64 = texts.join('') + TAIL;
     if (b64.length % 4 !== 0) throw new Error('bad length ' + b64.length);
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
