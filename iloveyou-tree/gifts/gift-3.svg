@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Placeholder: a cozy night">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0" stop-color="#171a2a"/>
+      <stop offset="1" stop-color="#07080d"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3d6"/>
+      <stop offset="1" stop-color="#e8b96a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#9fc7ff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#9fc7ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="300" r="240" fill="url(#halo)"/>
+  <g fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M340 190 a78 78 0 1 0 70 118 a64 64 0 1 1 -70 -118 z"/>
+    <path d="M520 400 v-70 a26 26 0 0 1 52 0 v70"/>
+    <path d="M508 400 h76"/>
+    <path d="M546 300 c-10 -16 10 -22 0 -40"/>
+    <path d="M250 470 h300" stroke-opacity=".55"/>
+    <circle cx="600" cy="220" r="5" fill="#fff3d6" stroke="none"/>
+    <circle cx="640" cy="290" r="4" fill="#fff3d6" stroke="none"/>
+    <circle cx="590" cy="300" r="3" fill="#fff3d6" stroke="none"/>
+  </g>
+  <text x="400" y="545" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="15" letter-spacing="4" fill="#ffe9b8" fill-opacity=".45">PLACEHOLDER · SWAP WITH A PHOTO</text>
+</svg>
