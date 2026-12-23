@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2e6d4">
-<title>a letter for you</title>
+<title>for Calvin</title>
 <style>
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -22,29 +22,43 @@
   }
   [hidden] { display: none !important; }
 
+  /* ---------- Stage ---------- */
   .stage {
     min-height: 100vh;
     min-height: 100svh;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding:
       max(24px, env(safe-area-inset-top))
       18px
       max(30px, env(safe-area-inset-bottom));
   }
 
-  /* ---------- Envelope ---------- */
+  /* ---------- Envelope overlay ---------- */
   .envelope-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 28px;
-    transition: opacity .4s ease, transform .4s ease;
+    justify-content: center;
+    gap: 26px;
+    padding:
+      max(24px, env(safe-area-inset-top))
+      18px
+      max(30px, env(safe-area-inset-bottom));
+    opacity: 1;
+    transform: none;
+    transition: opacity .5s ease, transform .55s cubic-bezier(.4, 0, .6, 1);
   }
   .envelope-wrap.leaving {
     opacity: 0;
-    transform: translateY(-12px) scale(.97);
+    transform: translateY(26px) scale(.95);
+    pointer-events: none;
   }
+
   .envelope {
     position: relative;
     display: block;
@@ -56,7 +70,7 @@
     cursor: pointer;
     perspective: 900px;
     -webkit-tap-highlight-color: transparent;
-    transition: transform .25s ease;
+    transition: transform .2s ease;
   }
   .envelope:active { transform: scale(.985); }
   .envelope:focus-visible {
@@ -67,66 +81,58 @@
   .envelope:disabled { cursor: default; }
 
   .env-back,
-  .env-note,
   .env-front,
   .env-flap,
-  .env-seal {
+  .env-seal,
+  .env-address {
     position: absolute;
   }
   .env-back {
     inset: 0;
     z-index: 1;
     border-radius: 10px 10px 8px 8px;
-    background: linear-gradient(180deg, #dfbda2, #d6b294);
+    background: linear-gradient(180deg, #e1c0a6, #d7b396);
     box-shadow:
-      0 22px 36px -22px rgba(90, 58, 36, .65),
-      0 1px 0 rgba(255, 255, 255, .3) inset;
+      0 24px 38px -24px rgba(90, 58, 36, .65),
+      0 1px 0 rgba(255, 255, 255, .32) inset;
   }
-  .env-note {
-    left: 7%;
-    right: 7%;
-    top: 10%;
-    height: 84%;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 16% 11% 0;
-    border-radius: 4px 4px 0 0;
-    background: #fffaf0;
-    box-shadow: 0 1px 3px rgba(92, 60, 38, .18);
-    transition: transform .65s cubic-bezier(.2, .7, .2, 1);
-  }
-  .env-note span {
-    display: block;
-    height: 2px;
-    border-radius: 2px;
-    background: #e4d5c3;
-  }
-  .env-note span:nth-child(1) { width: 58%; }
-  .env-note span:nth-child(2) { width: 76%; }
-  .env-note span:nth-child(3) { width: 44%; }
-
   .env-front {
     inset: 0;
     z-index: 3;
     border-radius: 0 0 8px 8px;
-    background: linear-gradient(180deg, #ecd3bc 0%, #e2c1a6 100%);
+    background: linear-gradient(180deg, #efd8c2 0%, #e3c3a8 100%);
     clip-path: polygon(0 100%, 0 20%, 50% 62%, 100% 20%, 100% 100%);
   }
+
   .env-flap {
     left: 0;
     top: 0;
     width: 100%;
     height: 62%;
     z-index: 4;
-    border-radius: 10px 10px 0 0;
-    background: linear-gradient(180deg, #e9ceb7 0%, #dcb99c 100%);
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
     transform-origin: 50% 0;
-    transition: transform .8s cubic-bezier(.45, .05, .25, 1);
-    box-shadow: 0 2px 4px rgba(90, 60, 38, .12);
+    transform-style: preserve-3d;
+    transform: rotateX(0deg);
+    transition: transform .7s cubic-bezier(.55, 0, .25, 1);
   }
+  .flap-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .flap-out {
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: linear-gradient(180deg, #eed7c1 0%, #dfbea3 100%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset;
+  }
+  .flap-in {
+    clip-path: polygon(0 100%, 100% 100%, 50% 0);
+    background: linear-gradient(180deg, #dab8a8 0%, #c99d8c 100%);
+    transform: rotateX(180deg);
+  }
+  .envelope-wrap.open .env-flap { transform: rotateX(180deg); }
+
   .env-seal {
     left: 50%;
     top: 58%;
@@ -141,24 +147,31 @@
       0 3px 8px rgba(88, 38, 33, .38),
       inset 0 1px 1px rgba(255, 255, 255, .28),
       inset 0 0 0 3px rgba(255, 240, 225, .1);
-    transform: translate(-50%, -50%);
-    transition: opacity .35s ease, transform .35s ease;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    transition: opacity .3s ease, transform .3s cubic-bezier(.4, 0, .6, 1);
   }
-  .env-seal svg {
-    width: 50%;
-    height: 50%;
-    fill: #fbf0e2;
-  }
-
-  .envelope-wrap.open .env-flap { transform: rotateX(180deg); }
+  .env-seal svg { width: 50%; height: 50%; fill: #fbf0e2; }
   .envelope-wrap.open .env-seal {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(.8);
+    transform: translate(-50%, -50%) scale(.72);
   }
-  .envelope-wrap.open .env-note {
-    transform: translateY(-34%);
-    transition: transform .7s cubic-bezier(.2, .7, .2, 1) .32s;
+
+  .env-address {
+    left: 0;
+    right: 0;
+    bottom: 11%;
+    z-index: 4;
+    text-align: center;
+    font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    font-size: clamp(.9rem, 3.4vw, 1rem);
+    font-style: italic;
+    letter-spacing: .08em;
+    color: #8a6852;
+    pointer-events: none;
+    transition: opacity .3s ease;
   }
+  .envelope-wrap.open .env-address { opacity: 0; }
 
   .hint {
     margin: 0;
@@ -167,20 +180,16 @@
     font-style: italic;
     letter-spacing: .1em;
     color: #86664f;
-    animation: hintPulse 2.8s ease-in-out infinite alternate;
     transition: opacity .3s ease;
   }
-  .envelope-wrap.open .hint { opacity: 0; animation: none; }
-  @keyframes hintPulse {
-    from { opacity: .55; }
-    to { opacity: 1; }
-  }
+  .envelope-wrap.open .hint { opacity: 0; }
 
   /* ---------- Letter ---------- */
   .letter {
+    position: relative;
+    z-index: 20;
     width: min(100%, 590px);
     margin: auto;
-    position: relative;
     padding:
       clamp(1.8rem, 7vw, 3.2rem)
       clamp(1.5rem, 6.5vw, 3rem)
@@ -201,6 +210,13 @@
     line-height: 1.88;
     letter-spacing: .005em;
     outline: none;
+    opacity: 0;
+    transform: translateY(34px) scale(.97);
+    transition: opacity .7s ease, transform .85s cubic-bezier(.2, .65, .25, 1);
+  }
+  .letter.show {
+    opacity: 1;
+    transform: none;
   }
   .letter::before {
     content: "";
@@ -209,11 +225,6 @@
     border: 1px solid rgba(176, 138, 108, .26);
     border-radius: 2px;
     pointer-events: none;
-  }
-  .letter.show { animation: letterIn .8s ease both; }
-  @keyframes letterIn {
-    from { opacity: 0; transform: translateY(10px) scale(.995); }
-    to { opacity: 1; transform: none; }
   }
 
   .bouquet {
@@ -250,14 +261,17 @@
     transform: translateX(-50%);
   }
 
-  .reveal { opacity: 0; }
-  .letter.show .reveal {
-    animation: rise .9s cubic-bezier(.22, .68, .28, 1) both;
-    animation-delay: calc(var(--d, 0) * 1ms);
+  .reveal {
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity .7s ease,
+      transform .7s cubic-bezier(.2, .65, .25, 1);
+    transition-delay: calc(var(--d, 0) * 1ms);
   }
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(9px); }
-    to { opacity: 1; transform: none; }
+  .letter.show .reveal {
+    opacity: 1;
+    transform: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -268,19 +282,22 @@
       transition-duration: .01ms !important;
       transition-delay: 0ms !important;
     }
-    .reveal { opacity: 1; }
-    .hint { animation: none; }
+    .letter { transform: none; }
+    .reveal { opacity: 1; transform: none; }
   }
 </style>
 </head>
 <body>
 <main class="stage">
   <section class="envelope-wrap" id="envelopeWrap" aria-label="Envelope">
-    <button class="envelope" id="openLetter" type="button" aria-label="Open the letter">
+    <button class="envelope" id="openLetter" type="button" aria-label="Open the letter for Calvin">
       <span class="env-back" aria-hidden="true"></span>
-      <span class="env-note" aria-hidden="true"><span></span><span></span><span></span></span>
       <span class="env-front" aria-hidden="true"></span>
-      <span class="env-flap" aria-hidden="true"></span>
+      <span class="env-flap" aria-hidden="true">
+        <span class="flap-face flap-out"></span>
+        <span class="flap-face flap-in"></span>
+      </span>
+      <span class="env-address" aria-hidden="true">for Calvin</span>
       <span class="env-seal" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false">
           <path d="M12 20.5C7 16.5 2.5 12.8 2.5 8.6 2.5 5.9 4.6 4 7.1 4c1.9 0 3.5 1 4.9 2.8C13.4 5 15 4 16.9 4c2.5 0 4.6 1.9 4.6 4.6 0 4.2-4.5 7.9-9.5 11.9z"/>
@@ -291,7 +308,7 @@
   </section>
 
   <article class="letter" id="letter" tabindex="-1" hidden aria-hidden="true">
-    <svg class="bouquet reveal" style="--d:60" viewBox="0 0 120 112" aria-hidden="true" focusable="false">
+    <svg class="bouquet reveal" style="--d:0" viewBox="0 0 120 112" aria-hidden="true" focusable="false">
       <!-- stems -->
       <g fill="none" stroke="#8d9a7d" stroke-width="2.2" stroke-linecap="round">
         <path d="M58 101 C57 84 49 66 42 52"/>
@@ -340,15 +357,15 @@
       </g>
     </svg>
 
-    <p class="reveal greeting" style="--d:140">Dear you,</p>
+    <p class="reveal greeting" style="--d:80">Dear Calvin,</p>
 
-    <p class="reveal" style="--d:330">I don't say this enough, so I'm writing it down.</p>
+    <p class="reveal" style="--d:190">I don't say this enough, so I'm writing it down.</p>
 
-    <p class="reveal" style="--d:520">I choose you. Not only on the bright days, but on the quiet, ordinary ones too. Slow mornings, simple meals, small jokes, and the easy comfort of just being near you. Those little moments are my favorite ones.</p>
+    <p class="reveal" style="--d:300">I choose you. Not only on the bright days, but on the quiet, ordinary ones too. Slow mornings, simple meals, small jokes, and the easy comfort of just being near you. Those little moments are my favorite ones.</p>
 
-    <p class="reveal" style="--d:720">You make ordinary things feel warm, and being with you feels like home. So I want to keep choosing you — again and again, in the small things, on the plain days, and in all the days after.</p>
+    <p class="reveal" style="--d:420">You make ordinary things feel warm, and being with you feels like home. So I want to keep choosing you — again and again, in the small things, on the plain days, and in all the days after.</p>
 
-    <p class="reveal final" style="--d:980">I never regret choosing you.</p>
+    <p class="reveal final" style="--d:580">I never regret choosing you.</p>
   </article>
 </main>
 <script>
@@ -365,14 +382,15 @@
     opened = true;
     btn.disabled = true;
     wrap.classList.add('open');
-    await wait(reduce ? 40 : 1150);
+    await wait(reduce ? 20 : 620);
     wrap.classList.add('leaving');
-    await wait(reduce ? 40 : 430);
-    wrap.hidden = true;
+    await wait(reduce ? 20 : 170);
     letter.hidden = false;
     letter.removeAttribute('aria-hidden');
     void letter.offsetWidth;
     letter.classList.add('show');
+    await wait(reduce ? 20 : 580);
+    wrap.hidden = true;
     letter.focus({ preventScroll: true });
   });
 })();
