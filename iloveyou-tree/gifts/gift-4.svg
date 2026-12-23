@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Placeholder: a little adventure">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0" stop-color="#14211d"/>
+      <stop offset="1" stop-color="#080a0d"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3d6"/>
+      <stop offset="1" stop-color="#e8b96a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#9fe9f2" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#9fe9f2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="300" r="235" fill="url(#halo)"/>
+  <g fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M250 390 L560 250 L430 440 L395 345 Z"/>
+    <path d="M395 345 L560 250" stroke-opacity=".6"/>
+    <path d="M235 460 c-20 -90 80 -60 95 -140 c14 -72 -80 -70 -70 -140" stroke-dasharray="4 18"/>
+    <path d="M245 155 a22 22 0 0 1 44 0 c0 18 -22 40 -22 40 s-22 -22 -22 -40 z"/>
+  </g>
+  <text x="400" y="545" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="15" letter-spacing="4" fill="#ffe9b8" fill-opacity=".45">PLACEHOLDER · SWAP WITH A PHOTO</text>
+</svg>
