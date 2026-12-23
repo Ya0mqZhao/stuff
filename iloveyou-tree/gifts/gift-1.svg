@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Placeholder: a warm cup">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0" stop-color="#241d13"/>
+      <stop offset="1" stop-color="#0a0b10"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3d6"/>
+      <stop offset="1" stop-color="#e8b96a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd27a" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#ffd27a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="300" r="230" fill="url(#halo)"/>
+  <g fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M300 260 h170 v120 a85 85 0 0 1 -170 0 z"/>
+    <path d="M470 285 h34 a40 40 0 0 1 0 80 h-34"/>
+    <path d="M335 232 c-14 -22 14 -30 2 -54"/>
+    <path d="M385 226 c-14 -22 14 -30 2 -54"/>
+    <path d="M435 232 c-14 -22 14 -30 2 -54"/>
+    <path d="M255 455 h260" stroke-opacity=".55"/>
+  </g>
+  <text x="400" y="545" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="15" letter-spacing="4" fill="#ffe9b8" fill-opacity=".45">PLACEHOLDER · SWAP WITH A PHOTO</text>
+</svg>
