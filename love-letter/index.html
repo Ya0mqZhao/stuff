@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2e6d4">
+<title>a letter for you</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    color: #4b3a30;
+    background-color: #f1e4d2;
+    background-image:
+      radial-gradient(110% 70% at 18% 6%, rgba(255, 251, 243, .9), transparent 60%),
+      radial-gradient(90% 70% at 86% 96%, rgba(226, 205, 181, .75), transparent 62%),
+      linear-gradient(165deg, #f6ecdc 0%, #eedfca 55%, #e9d7c0 100%);
+    background-attachment: fixed;
+  }
+  [hidden] { display: none !important; }
+
+  .stage {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding:
+      max(24px, env(safe-area-inset-top))
+      18px
+      max(30px, env(safe-area-inset-bottom));
+  }
+
+  /* ---------- Envelope ---------- */
+  .envelope-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    transition: opacity .4s ease, transform .4s ease;
+  }
+  .envelope-wrap.leaving {
+    opacity: 0;
+    transform: translateY(-12px) scale(.97);
+  }
+  .envelope {
+    position: relative;
+    display: block;
+    width: min(84vw, 372px);
+    aspect-ratio: 1.48;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    perspective: 900px;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .25s ease;
+  }
+  .envelope:active { transform: scale(.985); }
+  .envelope:focus-visible {
+    outline: 2px solid #b46a61;
+    outline-offset: 10px;
+    border-radius: 14px;
+  }
+  .envelope:disabled { cursor: default; }
+
+  .env-back,
+  .env-note,
+  .env-front,
+  .env-flap,
+  .env-seal {
+    position: absolute;
+  }
+  .env-back {
+    inset: 0;
+    z-index: 1;
+    border-radius: 10px 10px 8px 8px;
+    background: linear-gradient(180deg, #dfbda2, #d6b294);
+    box-shadow:
+      0 22px 36px -22px rgba(90, 58, 36, .65),
+      0 1px 0 rgba(255, 255, 255, .3) inset;
+  }
+  .env-note {
+    left: 7%;
+    right: 7%;
+    top: 10%;
+    height: 84%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16% 11% 0;
+    border-radius: 4px 4px 0 0;
+    background: #fffaf0;
+    box-shadow: 0 1px 3px rgba(92, 60, 38, .18);
+    transition: transform .65s cubic-bezier(.2, .7, .2, 1);
+  }
+  .env-note span {
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: #e4d5c3;
+  }
+  .env-note span:nth-child(1) { width: 58%; }
+  .env-note span:nth-child(2) { width: 76%; }
+  .env-note span:nth-child(3) { width: 44%; }
+
+  .env-front {
+    inset: 0;
+    z-index: 3;
+    border-radius: 0 0 8px 8px;
+    background: linear-gradient(180deg, #ecd3bc 0%, #e2c1a6 100%);
+    clip-path: polygon(0 100%, 0 20%, 50% 62%, 100% 20%, 100% 100%);
+  }
+  .env-flap {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 62%;
+    z-index: 4;
+    border-radius: 10px 10px 0 0;
+    background: linear-gradient(180deg, #e9ceb7 0%, #dcb99c 100%);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    transform-origin: 50% 0;
+    transition: transform .8s cubic-bezier(.45, .05, .25, 1);
+    box-shadow: 0 2px 4px rgba(90, 60, 38, .12);
+  }
+  .env-seal {
+    left: 50%;
+    top: 58%;
+    z-index: 5;
+    width: clamp(44px, 12vw, 54px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #c9786f, #a64d48 72%);
+    box-shadow:
+      0 3px 8px rgba(88, 38, 33, .38),
+      inset 0 1px 1px rgba(255, 255, 255, .28),
+      inset 0 0 0 3px rgba(255, 240, 225, .1);
+    transform: translate(-50%, -50%);
+    transition: opacity .35s ease, transform .35s ease;
+  }
+  .env-seal svg {
+    width: 50%;
+    height: 50%;
+    fill: #fbf0e2;
+  }
+
+  .envelope-wrap.open .env-flap { transform: rotateX(180deg); }
+  .envelope-wrap.open .env-seal {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.8);
+  }
+  .envelope-wrap.open .env-note {
+    transform: translateY(-34%);
+    transition: transform .7s cubic-bezier(.2, .7, .2, 1) .32s;
+  }
+
+  .hint {
+    margin: 0;
+    font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    font-size: .95rem;
+    font-style: italic;
+    letter-spacing: .1em;
+    color: #86664f;
+    animation: hintPulse 2.8s ease-in-out infinite alternate;
+    transition: opacity .3s ease;
+  }
+  .envelope-wrap.open .hint { opacity: 0; animation: none; }
+  @keyframes hintPulse {
+    from { opacity: .55; }
+    to { opacity: 1; }
+  }
+
+  /* ---------- Letter ---------- */
+  .letter {
+    width: min(100%, 590px);
+    margin: auto;
+    position: relative;
+    padding:
+      clamp(1.8rem, 7vw, 3.2rem)
+      clamp(1.5rem, 6.5vw, 3rem)
+      clamp(2rem, 7vw, 3rem);
+    border-radius: 3px;
+    color: #4b3a30;
+    background-color: #fffaf1;
+    background-image:
+      radial-gradient(circle at 22% 28%, rgba(160, 120, 88, .045) 0 1px, transparent 1.6px),
+      radial-gradient(circle at 72% 64%, rgba(160, 120, 88, .04) 0 1px, transparent 1.6px),
+      radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .75), transparent 62%);
+    background-size: 27px 27px, 35px 35px, 100% 100%;
+    box-shadow:
+      0 1px 1px rgba(108, 78, 54, .12),
+      0 26px 46px -28px rgba(94, 60, 36, .6);
+    font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    font-size: clamp(1.06rem, 4.4vw, 1.2rem);
+    line-height: 1.88;
+    letter-spacing: .005em;
+    outline: none;
+  }
+  .letter::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 1px solid rgba(176, 138, 108, .26);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .letter.show { animation: letterIn .8s ease both; }
+  @keyframes letterIn {
+    from { opacity: 0; transform: translateY(10px) scale(.995); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .bouquet {
+    display: block;
+    width: clamp(78px, 22vw, 96px);
+    height: auto;
+    margin: 0 auto 1.35rem;
+  }
+  .letter p { margin: 0 0 1.05em; }
+  .letter .greeting {
+    margin-bottom: 1.25em;
+    font-style: italic;
+    color: #7b594a;
+    letter-spacing: .012em;
+  }
+  .letter .final {
+    position: relative;
+    margin: 1.95em 0 0;
+    padding-top: 1.3em;
+    text-align: center;
+    font-size: 1.14em;
+    line-height: 1.6;
+    color: #8d4640;
+  }
+  .letter .final::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 34px;
+    height: 1px;
+    background: #c8968a;
+    opacity: .8;
+    transform: translateX(-50%);
+  }
+
+  .reveal { opacity: 0; }
+  .letter.show .reveal {
+    animation: rise .9s cubic-bezier(.22, .68, .28, 1) both;
+    animation-delay: calc(var(--d, 0) * 1ms);
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(9px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      transition-delay: 0ms !important;
+    }
+    .reveal { opacity: 1; }
+    .hint { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="stage">
+  <section class="envelope-wrap" id="envelopeWrap" aria-label="Envelope">
+    <button class="envelope" id="openLetter" type="button" aria-label="Open the letter">
+      <span class="env-back" aria-hidden="true"></span>
+      <span class="env-note" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="env-front" aria-hidden="true"></span>
+      <span class="env-flap" aria-hidden="true"></span>
+      <span class="env-seal" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M12 20.5C7 16.5 2.5 12.8 2.5 8.6 2.5 5.9 4.6 4 7.1 4c1.9 0 3.5 1 4.9 2.8C13.4 5 15 4 16.9 4c2.5 0 4.6 1.9 4.6 4.6 0 4.2-4.5 7.9-9.5 11.9z"/>
+        </svg>
+      </span>
+    </button>
+    <p class="hint" id="hint">Tap to open</p>
+  </section>
+
+  <article class="letter" id="letter" tabindex="-1" hidden aria-hidden="true">
+    <svg class="bouquet reveal" style="--d:60" viewBox="0 0 120 112" aria-hidden="true" focusable="false">
+      <!-- stems -->
+      <g fill="none" stroke="#8d9a7d" stroke-width="2.2" stroke-linecap="round">
+        <path d="M58 101 C57 84 49 66 42 52"/>
+        <path d="M60 101 C60 82 60 64 60 44"/>
+        <path d="M62 101 C64 84 72 68 80 54"/>
+      </g>
+      <!-- leaves -->
+      <g fill="#a9b697">
+        <path d="M56 86 C46 82 42 74 43 67 C50 67 56 74 56 86z"/>
+        <path d="M64 82 C72 79 78 73 78 66 C72 66 66 72 64 82z"/>
+        <path d="M52 72 C45 70 39 64 38 58 C44 58 50 63 52 72z"/>
+      </g>
+      <!-- side buds -->
+      <circle cx="31" cy="63" r="6" fill="#ecc3b9"/>
+      <circle cx="31" cy="63" r="2.4" fill="#d79a91"/>
+      <circle cx="92" cy="64" r="5.5" fill="#ecc3b9"/>
+      <circle cx="92" cy="64" r="2.2" fill="#d79a91"/>
+      <!-- roses -->
+      <g>
+        <circle cx="42" cy="44" r="13" fill="#e8b6ad"/>
+        <circle cx="42" cy="44" r="9" fill="#f1cec5"/>
+        <circle cx="42" cy="44" r="5" fill="#d99991"/>
+        <circle cx="42" cy="44" r="2.1" fill="#c57f78"/>
+      </g>
+      <g>
+        <circle cx="60" cy="35" r="15" fill="#e4aea6"/>
+        <circle cx="60" cy="35" r="10.5" fill="#efc8bf"/>
+        <circle cx="60" cy="35" r="6" fill="#d6968e"/>
+        <circle cx="60" cy="35" r="2.5" fill="#bf7973"/>
+      </g>
+      <g>
+        <circle cx="80" cy="46" r="12" fill="#edc0b7"/>
+        <circle cx="80" cy="46" r="8.5" fill="#f4d6ce"/>
+        <circle cx="80" cy="46" r="4.6" fill="#dba39a"/>
+        <circle cx="80" cy="46" r="1.9" fill="#c68079"/>
+      </g>
+      <!-- ribbon -->
+      <g>
+        <path d="M60 88 C52 82 48 86 52 91 C55 94 59 91 60 88z" fill="#c98a82"/>
+        <path d="M60 88 C68 82 72 86 68 91 C65 94 61 91 60 88z" fill="#c98a82"/>
+        <circle cx="60" cy="88.5" r="2.7" fill="#b8776f"/>
+        <g fill="none" stroke="#c98a82" stroke-width="2.4" stroke-linecap="round">
+          <path d="M59 91 C56 96 54 99 52 103"/>
+          <path d="M61 91 C64 96 66 99 68 103"/>
+        </g>
+      </g>
+    </svg>
+
+    <p class="reveal greeting" style="--d:140">Dear you,</p>
+
+    <p class="reveal" style="--d:330">I don't say this enough, so I'm writing it down.</p>
+
+    <p class="reveal" style="--d:520">I choose you. Not only on the bright days, but on the quiet, ordinary ones too. Slow mornings, simple meals, small jokes, and the easy comfort of just being near you. Those little moments are my favorite ones.</p>
+
+    <p class="reveal" style="--d:720">You make ordinary things feel warm, and being with you feels like home. So I want to keep choosing you — again and again, in the small things, on the plain days, and in all the days after.</p>
+
+    <p class="reveal final" style="--d:980">I never regret choosing you.</p>
+  </article>
+</main>
+<script>
+(() => {
+  const wrap = document.getElementById('envelopeWrap');
+  const btn = document.getElementById('openLetter');
+  const letter = document.getElementById('letter');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let opened = false;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  btn.addEventListener('click', async () => {
+    if (opened) return;
+    opened = true;
+    btn.disabled = true;
+    wrap.classList.add('open');
+    await wait(reduce ? 40 : 1150);
+    wrap.classList.add('leaving');
+    await wait(reduce ? 40 : 430);
+    wrap.hidden = true;
+    letter.hidden = false;
+    letter.removeAttribute('aria-hidden');
+    void letter.offsetWidth;
+    letter.classList.add('show');
+    letter.focus({ preventScroll: true });
+  });
+})();
+</script>
+</body>
+</html>
