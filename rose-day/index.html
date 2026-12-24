@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rose Day</title>
+<style>
+  :root {
+    --bg: #000;
+    --panel: #16181d;
+    --panel-line: #262a33;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--mono);
+    color: #e8e8ec;
+  }
+  #sky {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #code {
+    position: fixed;
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(92vw, 560px);
+    background: rgba(22, 24, 29, 0.96);
+    border: 1px solid #262a33;
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+    overflow: hidden;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 12px;
+    border-bottom: 1px solid #262a33;
+    position: relative;
+  }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .dots i:nth-child(1) { background: #ff5f57; }
+  .dots i:nth-child(2) { background: #febc2e; }
+  .dots i:nth-child(3) { background: #28c840; }
+  .fname {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: #c3c7d1;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .fname span { color: #8a90a0; margin-right: 6px; }
+  .bar .right { margin-left: auto; display: flex; gap: 12px; color: #7f8595; font-size: 12px; }
+  .editor {
+    padding: 12px 14px 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    min-height: 176px;
+    white-space: pre;
+    overflow: hidden;
+  }
+  .row { display: flex; }
+  .ln {
+    width: 32px;
+    flex: none;
+    color: #5d6373;
+    user-select: none;
+    text-align: right;
+    padding-right: 12px;
+  }
+  .src { color: #e6e8ee; white-space: pre; }
+  .kw { color: #e5c07b; }
+  .num { color: #f2a65a; }
+  .fn { color: #7fb5ff; }
+  .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    background: #ffd166;
+    vertical-align: -0.16em;
+    margin-left: 1px;
+    animation: blink 1.05s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .hint {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: max(12px, env(safe-area-inset-top));
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: rgba(230, 232, 240, 0.32);
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="hint">send this to someone you love</div>
+<div id="code">
+  <div class="bar">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="fname"><span>&#9671;</span>rose_day.py</div>
+    <div class="right"><span>&#9641;</span><span>&#8943;</span></div>
+  </div>
+  <div class="editor" id="editor"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function smooth(e0, e1, x) {
+    var t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function hash2(x, y) {
+    var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  }
+
+  var COLS = 46, ROWS = 34, CELLPX = 10;
+  var OW = COLS * CELLPX, OH = ROWS * CELLPX;
+
+  var off = document.createElement('canvas');
+  off.width = OW; off.height = OH;
+  var octx = off.getContext('2d', { willReadFrequently: true });
+
+  function drawRose(cx, cy, R, phase) {
+    var x0 = Math.floor(cx - R - 2), y0 = Math.floor(cy - R - 2);
+    var w = Math.ceil(R * 2 + 4), h = w;
+    var img = octx.getImageData(x0, y0, w, h);
+    var d = img.data;
+    for (var py = 0; py < h; py++) {
+      for (var px = 0; px < w; px++) {
+        var gx = x0 + px - cx, gy = y0 + py - cy;
+        var dist = Math.sqrt(gx * gx + gy * gy) / R;
+        if (dist > 1) continue;
+        var ang = Math.atan2(gy, gx);
+        var spiral = Math.sin(dist * 15.5 - ang * 2.2 + phase);
+        var bands = 0.5 + 0.5 * spiral;
+        var petalEdge = Math.pow(bands, 2.4);
+        var rim = 0.55 + 0.45 * Math.cos(ang * 5 + phase * 2);
+        var b = 0.16 + 0.62 * petalEdge * (0.72 + 0.28 * rim);
+        b *= 0.55 + 0.45 * smooth(0.06, 0.28, dist);
+        if (dist > 0.86) b += 0.22 * (dist - 0.86) / 0.14;
+        b = clamp(b, 0, 1);
+        var r = 88 + 167 * b;
+        var g = 8 + 52 * Math.pow(b, 2.1);
+        var bl = 20 + 54 * Math.pow(b, 2.4);
+        if (b > 0.82) {
+          var t = (b - 0.82) / 0.18;
+          r += 30 * t; g += 110 * t; bl += 95 * t;
+        }
+        var i = (py * w + px) * 4;
+        var a = clamp(smooth(1.0, 0.94, dist), 0, 1);
+        d[i] = d[i] * (1 - a) + clamp(r, 0, 255) * a;
+        d[i + 1] = d[i + 1] * (1 - a) + clamp(g, 0, 255) * a;
+        d[i + 2] = d[i + 2] * (1 - a) + clamp(bl, 0, 255) * a;
+        d[i + 3] = 255;
+      }
+    }
+    octx.putImageData(img, x0, y0);
+  }
+
+  function buildBouquet() {
+    octx.clearRect(0, 0, OW, OH);
+
+    function leaf(x, y, rot, len, wid) {
+      octx.save();
+      octx.translate(x, y); octx.rotate(rot);
+      var g = octx.createLinearGradient(0, 0, len, 0);
+      g.addColorStop(0, '#16351f');
+      g.addColorStop(0.6, '#2a5a38');
+      g.addColorStop(1, '#3f7a4c');
+      octx.fillStyle = g;
+      octx.beginPath();
+      octx.moveTo(0, 0);
+      octx.quadraticCurveTo(len * 0.5, -wid, len, 0);
+      octx.quadraticCurveTo(len * 0.5, wid, 0, 0);
+      octx.fill();
+      octx.restore();
+    }
+    leaf(120, 150, -2.55, 92, 30);
+    leaf(340, 150, -0.6, 92, 30);
+    leaf(128, 118, -2.9, 74, 24);
+    leaf(334, 116, -0.25, 74, 24);
+
+    var roses = [
+      [230, 62, 30],
+      [196, 84, 30], [264, 84, 30],
+      [158, 110, 29], [230, 108, 32], [302, 110, 29],
+      [192, 136, 28], [268, 136, 28],
+      [152, 140, 24], [308, 140, 24]
+    ];
+    for (var i = 0; i < roses.length; i++) {
+      drawRose(roses[i][0], roses[i][1], roses[i][2], i * 1.7 + 0.4);
+    }
+
+    octx.save();
+    var wg = octx.createLinearGradient(120, 140, 340, 250);
+    wg.addColorStop(0, '#f0e9d8');
+    wg.addColorStop(0.35, '#cfc6b1');
+    wg.addColorStop(0.55, '#f6f0e2');
+    wg.addColorStop(0.8, '#b9af99');
+    wg.addColorStop(1, '#e4dbc8');
+    octx.fillStyle = wg;
+    octx.beginPath();
+    octx.moveTo(114, 146);
+    octx.quadraticCurveTo(230, 196, 346, 146);
+    octx.lineTo(258, 252);
+    octx.quadraticCurveTo(232, 262, 202, 252);
+    octx.closePath();
+    octx.fill();
+
+    octx.strokeStyle = 'rgba(70, 60, 44, 0.35)';
+    octx.lineWidth = 1.4;
+    for (var f = 0; f < 5; f++) {
+      var u = (f + 1) / 6;
+      octx.beginPath();
+      octx.moveTo(114 + 232 * u, 152 + 36 * Math.sin(Math.PI * u));
+      octx.quadraticCurveTo(160 + 140 * u, 205, 206 + 48 * u, 250);
+      octx.stroke();
+    }
+    octx.strokeStyle = 'rgba(255, 250, 238, 0.55)';
+    octx.lineWidth = 2;
+    octx.beginPath();
+    octx.moveTo(114, 146);
+    octx.quadraticCurveTo(230, 196, 346, 146);
+    octx.stroke();
+    octx.restore();
+
+    octx.save();
+    var sg = octx.createLinearGradient(226, 0, 236, 0);
+    sg.addColorStop(0, '#7f7a6c');
+    sg.addColorStop(0.5, '#efe9da');
+    sg.addColorStop(1, '#6f6a5d');
+    octx.fillStyle = sg;
+    octx.fillRect(226, 252, 9, 74);
+    octx.restore();
+
+    octx.save();
+    octx.strokeStyle = '#d9cfb9';
+    octx.lineWidth = 4;
+    octx.lineCap = 'round';
+    octx.beginPath(); octx.moveTo(222, 248); octx.quadraticCurveTo(204, 276, 190, 306); octx.stroke();
+    octx.beginPath(); octx.moveTo(238, 248); octx.quadraticCurveTo(258, 274, 274, 300); octx.stroke();
+    octx.restore();
+
+    octx.save();
+    function loop(cx, cy, rot) {
+      octx.save();
+      octx.translate(cx, cy); octx.rotate(rot);
+      var bg = octx.createLinearGradient(0, -14, 0, 14);
+      bg.addColorStop(0, '#fff8e8');
+      bg.addColorStop(0.5, '#d8cdb6');
+      bg.addColorStop(1, '#a99e87');
+      octx.fillStyle = bg;
+      octx.beginPath();
+      octx.moveTo(0, 0);
+      octx.bezierCurveTo(-10, -26, -42, -20, -42, 0);
+      octx.bezierCurveTo(-42, 20, -10, 24, 0, 0);
+      octx.fill();
+      octx.strokeStyle = 'rgba(90, 78, 58, 0.35)';
+      octx.lineWidth = 1.2;
+      octx.stroke();
+      octx.restore();
+    }
+    loop(230, 250, -0.12);
+    octx.scale(-1, 1);
+    loop(-230, 250, -0.12);
+    octx.restore();
+
+    octx.save();
+    octx.fillStyle = '#f6efdd';
+    octx.beginPath();
+    octx.arc(230, 250, 8, 0, Math.PI * 2);
+    octx.fill();
+    octx.restore();
+  }
+  buildBouquet();
+
+  var pixels = octx.getImageData(0, 0, OW, OH).data;
+  var cells = [];
+  for (var r = 0; r < ROWS; r++) {
+    for (var c = 0; c < COLS; c++) {
+      var sx = Math.floor(c * CELLPX + CELLPX / 2);
+      var sy = Math.floor(r * CELLPX + CELLPX / 2);
+      var idx = (sy * OW + sx) * 4;
+      var alpha = pixels[idx + 3] / 255;
+      if (alpha < 0.15) continue;
+      var R = pixels[idx], G = pixels[idx + 1], B = pixels[idx + 2];
+      var lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+      cells.push({ c: c, r: r, R: R, G: G, B: B, lum: lum, seed: hash2(c * 3.1 + 1.7, r * 5.3 + 9.2) });
+    }
+  }
+
+  var RAMP = " .,:;i!~+*=x#%@&";
+  function rampChar(b) {
+    var i = Math.floor(clamp(b, 0, 0.999) * RAMP.length);
+    return RAMP[i];
+  }
+
+  var stars = [];
+  var rnd = mulberry32(20261224);
+  for (var s = 0; s < 260; s++) {
+    stars.push({
+      x: rnd(), y: rnd(),
+      size: 0.5 + rnd() * 1.5,
+      phase: rnd() * Math.PI * 2,
+      speed: 0.5 + rnd() * 2.0,
+      big: rnd() < 0.13,
+      warm: rnd() < 0.25,
+      bright: 0.35 + rnd() * 0.65
+    });
+  }
+
+  var cv = document.getElementById('sky');
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  var cellW = 10, cellH = 12, gridX = 0, gridY = 0, fontPx = 11;
+  var codeCard = document.getElementById('code');
+
+  function layout() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cv.width = Math.floor(W * DPR);
+    cv.height = Math.floor(H * DPR);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    var codeH = codeCard.getBoundingClientRect().height || 210;
+    var availW = W * 0.94;
+    var availH = Math.max(180, H - codeH - 110);
+    cellW = Math.min(availW / COLS, availH / (ROWS * 1.14));
+    cellH = cellW * 1.14;
+    fontPx = cellW * 1.06;
+    var gridW = cellW * COLS;
+    var gridH = cellH * ROWS;
+    gridX = (W - gridW) / 2;
+    var zoneTop = 46;
+    var zoneH = Math.max(gridH, H - codeH - zoneTop - 24);
+    gridY = zoneTop + Math.max(0, (zoneH - gridH) * 0.42);
+  }
+
+  var editor = document.getElementById('editor');
+
+  var CODE_HEAD = [
+    { n: 133, text: 'FPS = 60' },
+    { n: 134, text: 'SECONDS = 12' },
+    { n: 135, text: '' },
+    { n: 136, text: '' }
+  ];
+  var CODE_TAIL = [
+    { n: 137, text: 'def bouquet(t):' },
+    { n: 138, text: '    angle = turn(t)' },
+    { n: 139, text: '    petals = unfold(t)' },
+    { n: 140, text: '    roses = arrange(petals, angle, t)' },
+    { n: 141, text: '    return starlight' }
+  ];
+  var TAIL_TOTAL = CODE_TAIL.reduce(function (a, l) { return a + l.text.length; }, 0);
+
+  function esc(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function highlight(text) {
+    var out = esc(text);
+    out = out.replace(/\b(def|return|starlight)\b/g, '<span class="kw">$1</span>');
+    out = out.replace(/\b(\d+)\b/g, '<span class="num">$1</span>');
+    out = out.replace(/\b(bouquet|turn|unfold|arrange)\b(?=\()/g, '<span class="fn">$1</span>');
+    return out;
+  }
+
+  var lastCodeKey = '';
+  function renderCode(t) {
+    var typed = Math.floor(clamp((t - 0.25) / 6.15, 0, 1) * TAIL_TOTAL);
+    var rows = [];
+    for (var i = 0; i < CODE_HEAD.length; i++) {
+      rows.push({ n: CODE_HEAD[i].n, html: highlight(CODE_HEAD[i].text), cursor: false });
+    }
+    var remaining = typed;
+    for (var j = 0; j < CODE_TAIL.length; j++) {
+      var line = CODE_TAIL[j].text;
+      var take = Math.min(line.length, remaining);
+      remaining -= take;
+      var hasCursor = remaining === 0;
+      rows.push({ n: CODE_TAIL[j].n, html: highlight(line.slice(0, take)), cursor: hasCursor });
+      if (hasCursor) break;
+    }
+    if (typed === lastCodeKey) return;
+    lastCodeKey = typed;
+
+    var html = '';
+    for (var k = 0; k < rows.length; k++) {
+      html += '<div class="row"><span class="ln">' + rows[k].n + '</span><span class="src">' + rows[k].html;
+      if (rows[k].cursor) html += '<span class="cursor"></span>';
+      html += '</span></div>';
+    }
+    editor.innerHTML = html;
+  }
+
+  var DURATION = 12;
+  var start = performance.now();
+
+  for (var ci = 0; ci < cells.length; ci++) {
+    var cell = cells[ci];
+    cell.delay = 0.9 + (cell.r / ROWS) * 2.9 + cell.seed * 0.9;
+    cell.ch = rampChar(0.35 + cell.lum * 0.65);
+  }
+
+  function drawStars(t, overall) {
+    for (var i = 0; i < stars.length; i++) {
+      var st = stars[i];
+      var x = st.x * W, y = st.y * H;
+      var tw = 0.5 + 0.5 * Math.sin(st.phase + t * st.speed);
+      var a = (0.18 + 0.72 * Math.pow(tw, 2.2)) * st.bright * overall;
+      if (a < 0.015) continue;
+      var col = st.warm ? '255, 228, 196' : '224, 232, 255';
+      if (st.big) {
+        var len = 6 + st.size * 5.5 * (0.5 + tw);
+        var g = ctx.createRadialGradient(x, y, 0, x, y, len * 1.6);
+        g.addColorStop(0, 'rgba(' + col + ',0.55)');
+        g.addColorStop(1, 'rgba(' + col + ',0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, len * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(' + col + ',0.85)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - len, y); ctx.lineTo(x + len, y);
+        ctx.moveTo(x, y - len); ctx.lineTo(x, y + len);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(' + col + ',1)';
+        ctx.beginPath();
+        ctx.arc(x, y, st.size * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(x, y, st.size * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawBouquet(t) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 ' + fontPx.toFixed(2) + 'px ' + getComputedStyle(document.body).fontFamily;
+
+    var glow = smooth(1.4, 6.2, t) * (0.82 + 0.18 * Math.sin(t * 1.7));
+    if (glow > 0.01) {
+      var cx = gridX + COLS * cellW * 0.5;
+      var cy = gridY + ROWS * cellH * 0.42;
+      var rad = COLS * cellW * 0.62;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      g.addColorStop(0, 'rgba(255, 36, 68, ' + (0.20 * glow).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(190, 20, 48, ' + (0.09 * glow).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(120, 0, 24, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var x = gridX + (cell.c + 0.5) * cellW;
+      var y = gridY + (cell.r + 0.52) * cellH;
+
+      var fill = smooth(cell.delay, cell.delay + 1.25, t);
+      var twinkle = 0.72 + 0.28 * Math.sin(t * (1.2 + cell.seed * 2.2) + cell.seed * 40);
+
+      if (fill <= 0) {
+        var ga = 0.10 + 0.17 * twinkle;
+        ctx.fillStyle = 'rgba(206, 214, 236, ' + ga.toFixed(3) + ')';
+        ctx.fillText(cell.ch, x, y);
+        continue;
+      }
+
+      var flash = Math.sin(Math.PI * fill);
+      var r = cell.R, g2 = cell.G, b = cell.B;
+      if (flash > 0.01) {
+        r = r + (255 - r) * flash * 0.55;
+        g2 = g2 + (245 - g2) * flash * 0.55;
+        b = b + (255 - b) * flash * 0.55;
+      }
+
+      var spark = Math.pow(0.5 + 0.5 * Math.sin(t * (2.1 + cell.seed * 3.4) + cell.seed * 57 + cell.r * 0.6), 14);
+      spark *= smooth(1.6, 6.4, t);
+
+      var boost = (0.78 + 0.22 * twinkle) * (0.55 + 0.45 * fill);
+      var rr = clamp(r * boost + 150 * spark, 0, 255) | 0;
+      var gg = clamp(g2 * boost + 140 * spark, 0, 255) | 0;
+      var bb = clamp(b * boost + 140 * spark, 0, 255) | 0;
+      var alpha = clamp(0.35 + 0.65 * fill + 0.25 * twinkle, 0, 1);
+
+      if (spark > 0.35) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255, 235, 235, 0.9)';
+        ctx.shadowBlur = 8 + 10 * spark;
+        ctx.fillStyle = 'rgba(255, 248, 244, ' + clamp(0.55 + spark, 0, 1).toFixed(3) + ')';
+        ctx.fillText(cell.ch, x, y);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(' + rr + ',' + gg + ',' + bb + ',' + alpha.toFixed(3) + ')';
+        ctx.fillText(cell.ch, x, y);
+      }
+    }
+  }
+
+  function frame(now) {
+    var elapsed = (now - start) / 1000;
+    var t = elapsed % DURATION;
+    var intro = smooth(0, 0.7, t);
+    var outro = 1 - smooth(DURATION - 0.35, DURATION, t);
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalAlpha = intro * outro;
+    drawStars(t, intro * outro);
+    drawBouquet(t);
+    ctx.globalAlpha = 1;
+
+    var vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.25, W / 2, H * 0.45, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    renderCode(t);
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
+  layout();
+  setTimeout(layout, 60);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
