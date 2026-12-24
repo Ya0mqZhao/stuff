@@ -43,14 +43,6 @@
 <body>
 <canvas id="sky"></canvas>
 <div class="hint">send this to someone you love</div>
-<script src="img/p0.js"></script>
-<script src="img/p1.js"></script>
-<script src="img/p2.js"></script>
-<script src="img/p3.js"></script>
-<script src="img/p4.js"></script>
-<script src="img/p5.js"></script>
-<script src="img/p6.js"></script>
-<script src="img/p7.js"></script>
 <script>
 (function () {
   'use strict';
@@ -293,7 +285,7 @@
       var cw = gridW / COLS, ch = gridH / ROWS;
       for (var q = 0; q < 70; q++) {
         var k = Math.floor(t * 9 + q * 1.31);
-        var h = hash2(q * 2.17 + 0.4, k * 3.3);
+        var h = hash2(q *2.17 + 0.4, k * 3.3);
         var h2 = hash2(q * 5.71 + 1.3, k * 1.9);
         if (h2 > 0.42) continue;
         var idx = Math.floor(h * cells.length);
@@ -349,8 +341,22 @@
   }
 
   img.onload = init;
-  img.src = 'data:image/jpeg;base64,' + (window.__B || '');
-  if (img.complete && img.naturalWidth) init();
+
+  function loadParts() {
+    var n = 4, parts = [];
+    for (var i = 0; i < n; i++) {
+      parts.push(fetch('img/p' + i + '.txt').then(function (r) { return r.text(); }));
+    }
+    Promise.all(parts).then(function (texts) {
+      var b64 = '';
+      for (var i = 0; i < texts.length; i++) {
+        var m = texts[i].match(/DATA\n([\s\S]*?)\nEND/);
+        if (m) b64 += m[1].trim();
+      }
+      img.src = 'data:image/jpeg;base64,' + b64;
+    }).catch(function () {});
+  }
+  loadParts();
 
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', function () { setTimeout(layout, 140); });
