@@ -117,7 +117,7 @@
         var R = data[idx], G = data[idx + 1], B = data[idx + 2];
         var m = Math.max(R, G, B);
         if (m < 26) continue;
-        var val = Math.pow(m / 255, 0.8);
+        var val = Math.pow(m / 255, 0.7);
         var seed = hash2(c * 3.1 + 1.7, r * 5.3 + 9.2);
         cells.push({
           c: c, r: r,
@@ -145,7 +145,7 @@
     var availH = Math.max(180, H - 112);
     cellW = Math.min(availW / COLS, availH / (ROWS * CELL_ASPECT));
     cellH = cellW * CELL_ASPECT;
-    fontPx = cellW * 1.06;
+    fontPx = cellW * 1.48;
     gridW = cellW * COLS;
     gridH = cellH * ROWS;
     gridX = (W - gridW) / 2;
@@ -178,7 +178,7 @@
     var cwPx = (gridW / COLS) * DPR;
     var chPx = (gridH / ROWS) * DPR;
     var fpx = fontPx * DPR;
-    var fontStr = '600 ' + fpx.toFixed(2) + 'px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+    var fontStr = '700 ' + fpx.toFixed(2) + 'px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 
     fctx.font = fontStr;
     fctx.textAlign = 'center';
@@ -192,9 +192,9 @@
       var x = (cell.c + 0.5) * cwPx;
       var y = (cell.r + 0.55) * chPx;
 
-      var rr = clamp(cell.R * 1.16 + 8, 0, 255) | 0;
-      var gg = clamp(cell.G * 1.05 + 6, 0, 255) | 0;
-      var bb = clamp(cell.B * 1.05 + 6, 0, 255) | 0;
+      var rr = clamp(cell.R * 1.42 + 14, 0, 255) | 0;
+      var gg = clamp(cell.G * 1.18 + 10, 0, 255) | 0;
+      var bb = clamp(cell.B * 1.18 + 10, 0, 255) | 0;
       fctx.fillStyle = 'rgb(' + rr + ',' + gg + ',' + bb + ')';
       fctx.fillText(cell.ch, x, y);
 
@@ -281,11 +281,11 @@
     if (bloom > 0.01 && cells.length) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '600 ' + (fontPx * 1.15).toFixed(2) + 'px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+      ctx.font = '700 ' + (fontPx * 1.05).toFixed(2) + 'px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
       var cw = gridW / COLS, ch = gridH / ROWS;
       for (var q = 0; q < 70; q++) {
         var k = Math.floor(t * 9 + q * 1.31);
-        var h = hash2(q *2.17 + 0.4, k * 3.3);
+        var h = hash2(q * 2.17 + 0.4, k * 3.3);
         var h2 = hash2(q * 5.71 + 1.3, k * 1.9);
         if (h2 > 0.42) continue;
         var idx = Math.floor(h * cells.length);
