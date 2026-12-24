@@ -330,14 +330,6 @@
     octx.arc(230, 250, 8, 0, Math.PI * 2);
     octx.fill();
     octx.restore();
-
-    // subtle color grading: lift highlights slightly, clip dark edges
-    var full = octx.getImageData(0, 0, OW, OH);
-    var d = full.data;
-    for (var p = 0; p < d.length; p += 4) {
-      if (d[p + 3] < 255) { d[p + 3] = 255; }
-    }
-    octx.putImageData(full, 0, 0);
   }
   buildBouquet();
 
