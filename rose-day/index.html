@@ -31,86 +31,6 @@
     height: 100%;
     display: block;
   }
-  #code {
-    position: fixed;
-    left: 50%;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    width: min(92vw, 560px);
-    background: rgba(22, 24, 29, 0.96);
-    border: 1px solid var(--panel-line);
-    border-radius: 14px;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
-    overflow: hidden;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    height: 34px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--panel-line);
-    position: relative;
-  }
-  .dots { display: flex; gap: 7px; }
-  .dots i {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    display: block;
-  }
-  .dots i:nth-child(1) { background: #ff5f57; }
-  .dots i:nth-child(2) { background: #febc2e; }
-  .dots i:nth-child(3) { background: #28c840; }
-  .fname {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 12px;
-    color: #c3c7d1;
-    letter-spacing: 0.2px;
-    white-space: nowrap;
-  }
-  .fname span { color: #8a90a0; margin-right: 6px; }
-  .bar .right {
-    margin-left: auto;
-    display: flex;
-    gap: 12px;
-    color: #7f8595;
-    font-size: 12px;
-  }
-  .editor {
-    padding: 12px 14px 14px;
-    font-size: 13px;
-    line-height: 1.55;
-    min-height: 176px;
-    white-space: pre;
-    overflow: hidden;
-  }
-  .row { display: flex; }
-  .ln {
-    width: 32px;
-    flex: none;
-    color: #5d6373;
-    user-select: none;
-    text-align: right;
-    padding-right: 12px;
-  }
-  .src { color: #e6e8ee; white-space: pre; }
-  .kw { color: #e5c07b; }
-  .num { color: #f2a65a; }
-  .fn { color: #7fb5ff; }
-  .cursor {
-    display: inline-block;
-    width: 2px;
-    height: 1.05em;
-    background: #ffd166;
-    vertical-align: -0.16em;
-    margin-left: 1px;
-    animation: blink 1.05s steps(1) infinite;
-  }
-  @keyframes blink { 50% { opacity: 0; } }
   .hint {
     position: fixed;
     left: 0;
@@ -128,19 +48,10 @@
 <body>
 <canvas id="sky"></canvas>
 <div class="hint">send this to someone you love</div>
-<div id="code">
-  <div class="bar">
-    <div class="dots"><i></i><i></i><i></i></div>
-    <div class="fname"><span>&#9671;</span>rose_day.py</div>
-    <div class="right"><span>&#9641;</span><span>&#8943;</span></div>
-  </div>
-  <div class="editor" id="editor"></div>
-</div>
 <script>
 (function () {
   'use strict';
 
-  // ---------- helpers ----------
   function mulberry32(a) {
     return function () {
       a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -159,7 +70,6 @@
     return n - Math.floor(n);
   }
 
-  // ---------- bouquet source drawing ----------
   var COLS = 64, ROWS = 46;
   var OW = 460, OH = 340;
 
@@ -177,18 +87,14 @@
         var dist = Math.sqrt(gx * gx + gy * gy) / R;
         if (dist > 1) continue;
         var ang = Math.atan2(gy, gx);
-        // spiral petals
         var spiral = Math.sin(dist * 15.5 - ang * 2.2 + phase);
         var bands = 0.5 + 0.5 * spiral;
         var petalEdge = Math.pow(bands, 2.4);
         var rim = 0.55 + 0.45 * Math.cos(ang * 5 + phase * 2);
         var b = 0.16 + 0.62 * petalEdge * (0.72 + 0.28 * rim);
-        // dark folds between petals
         b *= 0.55 + 0.45 * smooth(0.06, 0.28, dist);
-        // soft inner shadow and outer rim highlight
         if (dist > 0.86) b += 0.22 * (dist - 0.86) / 0.14;
         b = clamp(b, 0, 1);
-        // deep crimson -> bright rose -> pale highlight
         var r = 88 + 167 * b;
         var g = 8 + 52 * Math.pow(b, 2.1);
         var bl = 20 + 54 * Math.pow(b, 2.4);
@@ -197,7 +103,6 @@
           r += 30 * t; g += 110 * t; bl += 95 * t;
         }
         var i = (py * w + px) * 4;
-        // blend over existing
         var a = clamp(smooth(1.0, 0.94, dist), 0, 1);
         d[i] = d[i] * (1 - a) + clamp(r, 0, 255) * a;
         d[i + 1] = d[i + 1] * (1 - a) + clamp(g, 0, 255) * a;
@@ -211,7 +116,6 @@
   function buildBouquet() {
     octx.clearRect(0, 0, OW, OH);
 
-    // soft leaves behind the flowers
     function leaf(x, y, rot, len, wid) {
       octx.save();
       octx.translate(x, y); octx.rotate(rot);
@@ -232,7 +136,6 @@
     leaf(128, 118, -2.9, 74, 24);
     leaf(334, 116, -0.25, 74, 24);
 
-    // roses, top to bottom
     var roses = [
       [230, 62, 30],
       [196, 84, 30], [264, 84, 30],
@@ -244,7 +147,6 @@
       drawRose(roses[i][0], roses[i][1], roses[i][2], i * 1.7 + 0.4);
     }
 
-    // paper wrap
     octx.save();
     var wg = octx.createLinearGradient(120, 140, 340, 250);
     wg.addColorStop(0, '#f0e9d8');
@@ -261,7 +163,6 @@
     octx.closePath();
     octx.fill();
 
-    // folds in the paper
     octx.strokeStyle = 'rgba(70, 60, 44, 0.35)';
     octx.lineWidth = 1.4;
     for (var f = 0; f < 5; f++) {
@@ -271,7 +172,6 @@
       octx.quadraticCurveTo(160 + 140 * u, 205, 206 + 48 * u, 250);
       octx.stroke();
     }
-    // top edge highlight
     octx.strokeStyle = 'rgba(255, 250, 238, 0.55)';
     octx.lineWidth = 2;
     octx.beginPath();
@@ -280,7 +180,6 @@
     octx.stroke();
     octx.restore();
 
-    // stem
     octx.save();
     var sg = octx.createLinearGradient(226, 0, 236, 0);
     sg.addColorStop(0, '#7f7a6c');
@@ -290,7 +189,6 @@
     octx.fillRect(226, 252, 9, 74);
     octx.restore();
 
-    // ribbon tails
     octx.save();
     octx.strokeStyle = '#d9cfb9';
     octx.lineWidth = 4;
@@ -299,7 +197,6 @@
     octx.beginPath(); octx.moveTo(238, 248); octx.quadraticCurveTo(258, 274, 274, 300); octx.stroke();
     octx.restore();
 
-    // bow
     octx.save();
     function loop(cx, cy, rot) {
       octx.save();
@@ -333,7 +230,6 @@
   }
   buildBouquet();
 
-  // sample cells once
   var pixels = octx.getImageData(0, 0, OW, OH).data;
   var cells = [];
   var cw = OW / COLS, chh = OH / ROWS;
@@ -361,7 +257,6 @@
     return RAMP[i];
   }
 
-  // ---------- starfield ----------
   var stars = [];
   var rnd = mulberry32(20261224);
   for (var s = 0; s < 260; s++) {
@@ -377,12 +272,10 @@
     });
   }
 
-  // ---------- layout ----------
   var cv = document.getElementById('sky');
   var ctx = cv.getContext('2d');
   var W = 0, H = 0, DPR = 1;
   var cellW = 10, cellH = 12, gridX = 0, gridY = 0, fontPx = 11;
-  var codeCard = document.getElementById('code');
 
   function layout() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -394,88 +287,20 @@
     cv.style.height = H + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    var codeH = codeCard.getBoundingClientRect().height || 210;
-    var availW = W * 0.94;
-    var availH = Math.max(180, H - codeH - 110);
+    var availW = W * 0.97;
+    var availH = Math.max(180, H - 110);
     cellW = Math.min(availW / COLS, availH / (ROWS * 1.14));
     cellH = cellW * 1.14;
     fontPx = cellW * 1.06;
     var gridW = cellW * COLS;
     var gridH = cellH * ROWS;
     gridX = (W - gridW) / 2;
-    var zoneTop = 46;
-    var zoneH = Math.max(gridH, H - codeH - zoneTop - 24);
-    gridY = zoneTop + Math.max(0, (zoneH - gridH) * 0.42);
+    gridY = 54 + Math.max(0, (H - 54 - 18 - gridH) * 0.46);
   }
 
-  // ---------- code window ----------
-  var editor = document.getElementById('editor');
-
-  var CODE_HEAD = [
-    { n: 133, text: 'FPS = 60' },
-    { n: 134, text: 'SECONDS = 12' },
-    { n: 135, text: '' },
-    { n: 136, text: '' }
-  ];
-  var CODE_TAIL = [
-    { n: 137, text: 'def bouquet(t):' },
-    { n: 138, text: '    angle = turn(t)' },
-    { n: 139, text: '    petals = unfold(t)' },
-    { n: 140, text: '    roses = arrange(petals, angle, t)' },
-    { n: 141, text: '    return starlight' }
-  ];
-  var TAIL_TOTAL = CODE_TAIL.reduce(function (a, l) { return a + l.text.length; }, 0);
-
-  function esc(str) {
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
-  function highlight(text) {
-    var out = esc(text);
-    out = out.replace(/\b(def|return|starlight)\b/g, '<span class="kw">$1</span>');
-    out = out.replace(/\b(\d+)\b/g, '<span class="num">$1</span>');
-    out = out.replace(/\b(bouquet|turn|unfold|arrange)\b(?=\()/g, '<span class="fn">$1</span>');
-    return out;
-  }
-
-  var lastCodeKey = '';
-  function renderCode(t) {
-    // chars typed between 0.25s and 6.4s
-    var typed = Math.floor(clamp((t - 0.25) / 6.15, 0, 1) * TAIL_TOTAL);
-    var activeRow = 0;
-    var rows = [];
-    for (var i = 0; i < CODE_HEAD.length; i++) {
-      rows.push({ n: CODE_HEAD[i].n, html: highlight(CODE_HEAD[i].text), cursor: false });
-    }
-    var remaining = typed;
-    for (var j = 0; j < CODE_TAIL.length; j++) {
-      var line = CODE_TAIL[j].text;
-      var take = Math.min(line.length, remaining);
-      remaining -= take;
-      var shown = line.slice(0, take);
-      var hasCursor = remaining === 0;
-      rows.push({ n: CODE_TAIL[j].n, html: highlight(shown), cursor: hasCursor });
-      if (hasCursor) { activeRow = rows.length - 1; break; }
-    }
-    var typing = typed < TAIL_TOTAL;
-    var key = typed + '|' + t.toFixed(1);
-    var keyNow = typed + '|' + (typing ? 1 : 0);
-    if (keyNow === lastCodeKey) return;
-    lastCodeKey = keyNow;
-
-    var html = '';
-    for (var k = 0; k < rows.length; k++) {
-      html += '<div class="row"><span class="ln">' + rows[k].n + '</span><span class="src">' + rows[k].html;
-      if (rows[k].cursor) html += '<span class="cursor"></span>';
-      html += '</span></div>';
-    }
-    editor.innerHTML = html;
-  }
-
-  // ---------- animation ----------
   var DURATION = 12;
   var start = performance.now();
 
-  // per-cell bloom delay: sweep down the bouquet with a touch of randomness
   for (var ci = 0; ci < cells.length; ci++) {
     var cell = cells[ci];
     cell.delay = 0.9 + (cell.r / ROWS) * 2.9 + cell.seed * 0.9;
@@ -491,7 +316,6 @@
       if (a < 0.015) continue;
       var col = st.warm ? '255, 228, 196' : '224, 232, 255';
       if (st.big) {
-        // four-point flare
         var len = 4 + st.size * 4.2 * (0.5 + tw);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -529,7 +353,6 @@
     ctx.textBaseline = 'middle';
     ctx.font = '600 ' + fontPx.toFixed(2) + 'px ' + getComputedStyle(document.body).fontFamily;
 
-    // ambient glow behind the bouquet, grows as it blooms
     var glow = smooth(1.4, 6.2, t) * (0.82 + 0.18 * Math.sin(t * 1.7));
     if (glow > 0.01) {
       var cx = gridX + COLS * cellW * 0.5;
@@ -557,14 +380,12 @@
       var twinkle = 0.72 + 0.28 * Math.sin(t * (1.2 + cell.seed * 2.2) + cell.seed * 40);
 
       if (fill <= 0) {
-        // ghost: dim starlight silhouette
         var ga = 0.10 + 0.17 * twinkle;
         ctx.fillStyle = 'rgba(206, 214, 236, ' + ga.toFixed(3) + ')';
         ctx.fillText(cell.ch, x, y);
         continue;
       }
 
-      // flash white as the petal color arrives
       var flash = Math.sin(Math.PI * fill);
       var r = cell.R, g2 = cell.G, b = cell.B;
       if (flash > 0.01) {
@@ -573,7 +394,6 @@
         b = b + (255 - b) * flash * 0.55;
       }
 
-      // sparkle glints on the finished bouquet
       var spark = Math.pow(0.5 + 0.5 * Math.sin(t * (2.1 + cell.seed * 3.4) + cell.seed * 57 + cell.r * 0.6), 14);
       spark *= smooth(1.6, 6.4, t);
 
@@ -600,7 +420,6 @@
   function frame(now) {
     var elapsed = (now - start) / 1000;
     var t = elapsed % DURATION;
-    // brief fade from black at the start of each loop
     var intro = smooth(0, 0.7, t);
     var outro = 1 - smooth(DURATION - 0.35, DURATION, t);
 
@@ -611,14 +430,12 @@
     drawStars(t, intro * outro);
     drawBouquet(t);
 
-    // vignette
     var vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.25, W / 2, H * 0.45, Math.max(W, H) * 0.78);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
     vg.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
 
-    renderCode(t);
     requestAnimationFrame(frame);
   }
 
