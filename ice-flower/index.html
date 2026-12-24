@@ -8,17 +8,10 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; background: #02060c; overflow: hidden; }
   #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  .hint {
-    position: fixed; left: 0; right: 0; top: max(12px, env(safe-area-inset-top));
-    text-align: center; font-size: 11px; letter-spacing: 1.8px; text-transform: uppercase;
-    color: rgba(215, 235, 255, 0.35); pointer-events: none;
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  }
 </style>
 </head>
 <body>
 <canvas id="sky"></canvas>
-<div class="hint">wait for the lake to wake up</div>
 <script>
 (function () {
   'use strict';
@@ -104,7 +97,10 @@
   var nearRidge = ridge(8.2, 0.12, 0.425);
   var pines = [];
   var pr = mulberry32(55);
-  for (var i = 0; i < 46; i++) pines.push({ x: pr(), h: 0.03 + pr() * 0.06, w: 0.012 + pr() * 0.012 });
+  for (var i = 0; i < 38; i++) {
+    var tx = pr() < 0.72 ? 0.42 + pr() * 0.58 : pr() * 0.36;
+    pines.push({ x: tx, h: 0.022 + pr() * 0.05, w: 0.009 + pr() * 0.011 });
+  }
 
   // lake flowers (field)
   var field = [];
@@ -220,7 +216,7 @@
     var layers = [
       { n: 6, off: 0, len: 1.0, wid: 0.30, a: 0.50, c0: 'rgba(52, 100, 165, 0.20)', c1: 'rgba(196, 228, 252, 0.88)', jag: 0.10 },
       { n: 6, off: Math.PI / 6, len: 0.74, wid: 0.25, a: 0.58, c0: 'rgba(104, 158, 215, 0.28)', c1: 'rgba(224, 242, 255, 0.94)', jag: 0.06 },
-      { n: 6, off: 0, len: 0.46, wid: 0.17, a: 0.70, c0: 'rgba(176, 213, 248, 0.32)', c1: 'rgba(255, 255, 255, 0.96)', jag: 0 }
+      { n: 6, off: 0, len: 0.46, wid: 0.17, a: 0.60, c0: 'rgba(176, 213, 248, 0.32)', c1: 'rgba(238, 246, 255, 0.92)', jag: 0 }
     ];
     if (palette === 'ice') {
       layers[1].c0 = 'rgba(150, 195, 235, 0.35)'; layers[1].c1 = 'rgba(238, 248, 255, 0.96)';
@@ -270,16 +266,16 @@
     }
     c.globalAlpha = 1;
     // warm glowing heart
-    var gr2 = c.createRadialGradient(0, 0, 0, 0, 0, R * 0.30);
-    gr2.addColorStop(0, 'rgba(255, 244, 230, ' + (0.88 * glowK).toFixed(3) + ')');
-    gr2.addColorStop(0.3, 'rgba(255, 198, 156, ' + (0.72 * glowK).toFixed(3) + ')');
-    gr2.addColorStop(0.58, 'rgba(255, 146, 104, ' + (0.32 * glowK).toFixed(3) + ')');
-    gr2.addColorStop(1, 'rgba(255, 120, 80, 0)');
+    var gr2 = c.createRadialGradient(0, 0, 0, 0, 0, R * 0.28);
+    gr2.addColorStop(0, 'rgba(255, 230, 204, ' + (0.80 * glowK).toFixed(3) + ')');
+    gr2.addColorStop(0.28, 'rgba(255, 176, 126, ' + (0.74 * glowK).toFixed(3) + ')');
+    gr2.addColorStop(0.58, 'rgba(252, 134, 96, ' + (0.30 * glowK).toFixed(3) + ')');
+    gr2.addColorStop(1, 'rgba(250, 120, 85, 0)');
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.fillStyle = gr2;
     c.beginPath();
-    c.arc(0, 0, R * 0.30, 0, 6.282);
+    c.arc(0, 0, R * 0.28, 0, 6.282);
     c.fill();
     c.restore();
     c.restore();
@@ -320,7 +316,7 @@
     ctx.translate(-W * 0.5, -H * 0.46);
 
     var open = smooth(0.55, 3.1, t);
-    var R = MN * (0.14 + 0.15 * open);
+    var R = MN * (0.155 + 0.19 * open);
     var fx = W * 0.5, fy = H * 0.45;
 
     // halo
@@ -437,8 +433,16 @@
       var pw = p.w * W;
       ctx.beginPath();
       ctx.moveTo(px, hor - ph);
-      ctx.lineTo(px - pw, hor + 1);
+      ctx.lineTo(px + pw * 0.50, hor - ph * 0.56);
+      ctx.lineTo(px + pw * 0.24, hor - ph * 0.58);
+      ctx.lineTo(px + pw * 0.72, hor - ph * 0.24);
+      ctx.lineTo(px + pw * 0.34, hor - ph * 0.27);
       ctx.lineTo(px + pw, hor + 1);
+      ctx.lineTo(px - pw, hor + 1);
+      ctx.lineTo(px - pw * 0.34, hor - ph * 0.27);
+      ctx.lineTo(px - pw * 0.72, hor - ph * 0.24);
+      ctx.lineTo(px - pw * 0.24, hor - ph * 0.58);
+      ctx.lineTo(px - pw * 0.50, hor - ph * 0.56);
       ctx.closePath();
       ctx.fill();
     }
@@ -474,7 +478,7 @@
       var fy = hor + 8 + f.depth * (H - hor) * 1.02;
       var fx = f.x * W;
       var sz = MN * (0.030 + f.depth * 0.085) * f.k;
-      var al = open * (0.35 + 0.55 * f.depth);
+      var al = open * (0.30 + 0.52 * f.depth);
 
       // reflection
       ctx.save();
@@ -510,7 +514,7 @@
     var hOpen = smooth(4.6, 5.9, t);
     if (hOpen > 0.01) {
       var hx = W * 0.5, hy = H * 0.63;
-      var hr = MN * 0.215 * (0.55 + 0.45 * hOpen);
+      var hr = MN * 0.24 * (0.55 + 0.45 * hOpen);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       var hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr * 1.7);
@@ -676,7 +680,7 @@
         ctx.save();
         ctx.rotate(off + i * Math.PI / 3 + spins[i]);
         var ll = len * lens[i];
-        var ww = wid * (0.82 + 0.3 * ((i * 5) % 3) / 2);
+        var ww = wid * (0.95 + 0.45 * ((i * 5) % 3) / 2);
         var g = ctx.createLinearGradient(0, 0, 0, -ll);
         g.addColorStop(0, 'rgba(95, 150, 205, ' + a0 + ')');
         g.addColorStop(0.55, 'rgba(160, 205, 242, ' + a1 + ')');
@@ -709,17 +713,42 @@
         ctx.restore();
       }
     }
-    blade(R, R * 0.40, 0, 0.34, 0.55, 0.8, [1.0, 0.68, 0.92, 0.74, 0.98, 0.62], [0, 0.10, -0.06, 0.12, -0.09, 0.05]);
-    blade(R * 0.62, R * 0.30, Math.PI / 6, 0.55, 0.75, 0.85, [0.9, 0.7, 1.0, 0.66, 0.85, 0.74], [0.04, -0.08, 0.06, -0.04, 0.09, -0.06]);
+    blade(R, R * 0.46, 0, 0.34, 0.55, 0.8, [1.0, 0.52, 0.88, 0.64, 0.98, 0.44], [0, 0.16, -0.08, 0.20, -0.14, 0.07]);
+    blade(R * 0.62, R * 0.34, Math.PI / 6, 0.55, 0.75, 0.85, [0.85, 0.62, 0.95, 0.45, 0.80, 0.66], [0.04, -0.12, 0.08, -0.06, 0.12, -0.08]);
+
+    // satellite ice shards
+    var sats = [[-0.58, -0.32, 0.34, -0.9], [0.62, 0.22, 0.28, 0.5], [-0.22, 0.58, 0.24, 1.2], [0.14, -0.62, 0.22, 0.25]];
+    for (var si = 0; si < sats.length; si++) {
+      var sp = sats[si];
+      ctx.save();
+      ctx.translate(sp[0] * R, sp[1] * R);
+      ctx.rotate(sp[3]);
+      var sl = sp[2] * R, sw = sl * 0.38;
+      var sg = ctx.createLinearGradient(0, 0, 0, -sl);
+      sg.addColorStop(0, 'rgba(95, 150, 205, 0.25)');
+      sg.addColorStop(1, 'rgba(215, 238, 255, 0.75)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(-sw, -sl * 0.32); ctx.lineTo(0, -sl); ctx.lineTo(sw, -sl * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(205, 236, 255, 0.65)';
+      ctx.lineWidth = Math.max(0.8, R * 0.012);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -sl * 0.08); ctx.lineTo(0, -sl * 0.92);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // inner starlight
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(215, 238, 255, 0.28)';
+    ctx.fillStyle = 'rgba(215, 238, 255, 0.22)';
     ctx.beginPath();
     for (var i = 0; i < 12; i++) {
       var a = i * Math.PI / 6;
-      var rr = (i % 2 === 0 ? R * 0.46 : R * 0.2);
+      var rr = (i % 2 === 0 ? R * 0.40 : R * 0.18);
       var px = Math.cos(a - Math.PI / 2) * rr;
       var py = Math.sin(a - Math.PI / 2) * rr;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
@@ -729,16 +758,16 @@
     ctx.restore();
 
     // glowing amber core
-    var cg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.42);
-    cg.addColorStop(0, 'rgba(255, 245, 232, 0.96)');
-    cg.addColorStop(0.28, 'rgba(255, 205, 160, 0.86)');
-    cg.addColorStop(0.58, 'rgba(250, 148, 96, 0.42)');
-    cg.addColorStop(1, 'rgba(240, 120, 80, 0)');
+    var cg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.36);
+    cg.addColorStop(0, 'rgba(255, 222, 186, 0.85)');
+    cg.addColorStop(0.26, 'rgba(255, 168, 108, 0.86)');
+    cg.addColorStop(0.56, 'rgba(244, 118, 76, 0.44)');
+    cg.addColorStop(1, 'rgba(238, 112, 74, 0)');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.arc(0, 0, R * 0.42, 0, 6.282);
+    ctx.arc(0, 0, R * 0.36, 0, 6.282);
     ctx.fill();
     ctx.restore();
 
@@ -758,7 +787,7 @@
     var dt = t - 12.8;
     var ax = W * 0.66, ay = H * 0.36 + Math.sin(t * 0.9) * H * 0.012;
     var bx = W * 0.40, by = H * 0.66 + Math.sin(t * 0.8 + 1.5) * H * 0.012;
-    var RA = MN * 0.175, RB = MN * 0.115;
+    var RA = MN * 0.195, RB = MN * 0.13;
 
     // drifting flakes near top crystal
     ctx.save();
@@ -766,15 +795,15 @@
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       var prog = ((dt * 0.16 + f.dy * 0.5) % 1);
-      var fx = ax + f.dx * MN * 0.18 + Math.sin(t * 0.8 + f.ph) * MN * 0.03;
+      var fx = ax + f.dx * MN * 0.30 + Math.sin(t * 0.8 + f.ph) * MN * 0.03;
       var fy = ay - MN * 0.05 + prog * MN * 0.42;
       var al = (1 - prog) * 0.85;
       snowflake(fx, fy, f.sz * (1 - prog * 0.4), f.spin * t + f.ph, al);
     }
     ctx.restore();
 
-    drawCrystal(ax, ay, RA, -0.42 + dt * 0.28, t, smooth(12.6, 13.4, t));
-    drawCrystal(bx, by, RB, 0.55 - dt * 0.22, t, smooth(12.9, 13.7, t));
+    drawCrystal(ax, ay, RA, -0.62 + dt * 0.26, t, smooth(12.6, 13.4, t));
+    drawCrystal(bx, by, RB, 0.50 - dt * 0.22, t, smooth(12.9, 13.7, t));
 
     // two small snowflakes for foreground sparkle
     snowflake(W * 0.7, H * 0.55 + Math.sin(t * 0.7) * 6, MN * 0.007, t * 0.4, 0.7);
