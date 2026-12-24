@@ -5,23 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rose Day</title>
 <style>
-  :root {
-    --bg: #000;
-    --panel: #16181d;
-    --panel-line: #262a33;
-    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     height: 100%;
-    background: var(--bg);
+    background: #000;
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    font-family: var(--mono);
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     color: #e8e8ec;
   }
   #sky {
@@ -42,12 +36,21 @@
     text-transform: uppercase;
     color: rgba(230, 232, 240, 0.32);
     pointer-events: none;
+    z-index: 2;
   }
 </style>
 </head>
 <body>
 <canvas id="sky"></canvas>
 <div class="hint">send this to someone you love</div>
+<script src="img/p0.js"></script>
+<script src="img/p1.js"></script>
+<script src="img/p2.js"></script>
+<script src="img/p3.js"></script>
+<script src="img/p4.js"></script>
+<script src="img/p5.js"></script>
+<script src="img/p6.js"></script>
+<script src="img/p7.js"></script>
 <script>
 (function () {
   'use strict';
@@ -70,212 +73,71 @@
     return n - Math.floor(n);
   }
 
-  var COLS = 64, ROWS = 46;
-  var OW = 460, OH = 340;
-
-  var off = document.createElement('canvas');
-  off.width = OW; off.height = OH;
-  var octx = off.getContext('2d', { willReadFrequently: true });
-
-  function drawRose(cx, cy, R, phase) {
-    var img = octx.getImageData(Math.floor(cx - R - 2), Math.floor(cy - R - 2), Math.ceil(R * 2 + 4), Math.ceil(R * 2 + 4));
-    var d = img.data, w = img.width, h = img.height;
-    var x0 = Math.floor(cx - R - 2), y0 = Math.floor(cy - R - 2);
-    for (var py = 0; py < h; py++) {
-      for (var px = 0; px < w; px++) {
-        var gx = x0 + px - cx, gy = y0 + py - cy;
-        var dist = Math.sqrt(gx * gx + gy * gy) / R;
-        if (dist > 1) continue;
-        var ang = Math.atan2(gy, gx);
-        var spiral = Math.sin(dist * 15.5 - ang * 2.2 + phase);
-        var bands = 0.5 + 0.5 * spiral;
-        var petalEdge = Math.pow(bands, 2.4);
-        var rim = 0.55 + 0.45 * Math.cos(ang * 5 + phase * 2);
-        var b = 0.16 + 0.62 * petalEdge * (0.72 + 0.28 * rim);
-        b *= 0.55 + 0.45 * smooth(0.06, 0.28, dist);
-        if (dist > 0.86) b += 0.22 * (dist - 0.86) / 0.14;
-        b = clamp(b, 0, 1);
-        var r = 88 + 167 * b;
-        var g = 8 + 52 * Math.pow(b, 2.1);
-        var bl = 20 + 54 * Math.pow(b, 2.4);
-        if (b > 0.82) {
-          var t = (b - 0.82) / 0.18;
-          r += 30 * t; g += 110 * t; bl += 95 * t;
-        }
-        var i = (py * w + px) * 4;
-        var a = clamp(smooth(1.0, 0.94, dist), 0, 1);
-        d[i] = d[i] * (1 - a) + clamp(r, 0, 255) * a;
-        d[i + 1] = d[i + 1] * (1 - a) + clamp(g, 0, 255) * a;
-        d[i + 2] = d[i + 2] * (1 - a) + clamp(bl, 0, 255) * a;
-        d[i + 3] = 255;
-      }
-    }
-    octx.putImageData(img, x0, y0);
-  }
-
-  function buildBouquet() {
-    octx.clearRect(0, 0, OW, OH);
-
-    function leaf(x, y, rot, len, wid) {
-      octx.save();
-      octx.translate(x, y); octx.rotate(rot);
-      var g = octx.createLinearGradient(0, 0, len, 0);
-      g.addColorStop(0, '#16351f');
-      g.addColorStop(0.6, '#2a5a38');
-      g.addColorStop(1, '#3f7a4c');
-      octx.fillStyle = g;
-      octx.beginPath();
-      octx.moveTo(0, 0);
-      octx.quadraticCurveTo(len * 0.5, -wid, len, 0);
-      octx.quadraticCurveTo(len * 0.5, wid, 0, 0);
-      octx.fill();
-      octx.restore();
-    }
-    leaf(120, 150, -2.55, 92, 30);
-    leaf(340, 150, -0.6, 92, 30);
-    leaf(128, 118, -2.9, 74, 24);
-    leaf(334, 116, -0.25, 74, 24);
-
-    var roses = [
-      [230, 62, 30],
-      [196, 84, 30], [264, 84, 30],
-      [158, 110, 29], [230, 108, 32], [302, 110, 29],
-      [192, 136, 28], [268, 136, 28],
-      [152, 140, 24], [308, 140, 24]
-    ];
-    for (var i = 0; i < roses.length; i++) {
-      drawRose(roses[i][0], roses[i][1], roses[i][2], i * 1.7 + 0.4);
-    }
-
-    octx.save();
-    var wg = octx.createLinearGradient(120, 140, 340, 250);
-    wg.addColorStop(0, '#f0e9d8');
-    wg.addColorStop(0.35, '#cfc6b1');
-    wg.addColorStop(0.55, '#f6f0e2');
-    wg.addColorStop(0.8, '#b9af99');
-    wg.addColorStop(1, '#e4dbc8');
-    octx.fillStyle = wg;
-    octx.beginPath();
-    octx.moveTo(114, 146);
-    octx.quadraticCurveTo(230, 196, 346, 146);
-    octx.lineTo(258, 252);
-    octx.quadraticCurveTo(232, 262, 202, 252);
-    octx.closePath();
-    octx.fill();
-
-    octx.strokeStyle = 'rgba(70, 60, 44, 0.35)';
-    octx.lineWidth = 1.4;
-    for (var f = 0; f < 5; f++) {
-      var u = (f + 1) / 6;
-      octx.beginPath();
-      octx.moveTo(114 + 232 * u, 152 + 36 * Math.sin(Math.PI * u));
-      octx.quadraticCurveTo(160 + 140 * u, 205, 206 + 48 * u, 250);
-      octx.stroke();
-    }
-    octx.strokeStyle = 'rgba(255, 250, 238, 0.55)';
-    octx.lineWidth = 2;
-    octx.beginPath();
-    octx.moveTo(114, 146);
-    octx.quadraticCurveTo(230, 196, 346, 146);
-    octx.stroke();
-    octx.restore();
-
-    octx.save();
-    var sg = octx.createLinearGradient(226, 0, 236, 0);
-    sg.addColorStop(0, '#7f7a6c');
-    sg.addColorStop(0.5, '#efe9da');
-    sg.addColorStop(1, '#6f6a5d');
-    octx.fillStyle = sg;
-    octx.fillRect(226, 252, 9, 74);
-    octx.restore();
-
-    octx.save();
-    octx.strokeStyle = '#d9cfb9';
-    octx.lineWidth = 4;
-    octx.lineCap = 'round';
-    octx.beginPath(); octx.moveTo(222, 248); octx.quadraticCurveTo(204, 276, 190, 306); octx.stroke();
-    octx.beginPath(); octx.moveTo(238, 248); octx.quadraticCurveTo(258, 274, 274, 300); octx.stroke();
-    octx.restore();
-
-    octx.save();
-    function loop(cx, cy, rot) {
-      octx.save();
-      octx.translate(cx, cy); octx.rotate(rot);
-      var bg = octx.createLinearGradient(0, -14, 0, 14);
-      bg.addColorStop(0, '#fff8e8');
-      bg.addColorStop(0.5, '#d8cdb6');
-      bg.addColorStop(1, '#a99e87');
-      octx.fillStyle = bg;
-      octx.beginPath();
-      octx.moveTo(0, 0);
-      octx.bezierCurveTo(-10, -26, -42, -20, -42, 0);
-      octx.bezierCurveTo(-42, 20, -10, 24, 0, 0);
-      octx.fill();
-      octx.strokeStyle = 'rgba(90, 78, 58, 0.35)';
-      octx.lineWidth = 1.2;
-      octx.stroke();
-      octx.restore();
-    }
-    loop(230, 250, -0.12);
-    octx.scale(-1, 1);
-    loop(-230, 250, -0.12);
-    octx.restore();
-
-    octx.save();
-    octx.fillStyle = '#f6efdd';
-    octx.beginPath();
-    octx.arc(230, 250, 8, 0, Math.PI * 2);
-    octx.fill();
-    octx.restore();
-  }
-  buildBouquet();
-
-  var pixels = octx.getImageData(0, 0, OW, OH).data;
-  var cells = [];
-  var cw = OW / COLS, chh = OH / ROWS;
-  for (var r = 0; r < ROWS; r++) {
-    for (var c = 0; c < COLS; c++) {
-      var sx = Math.min(OW - 1, Math.floor((c + 0.5) * cw));
-      var sy = Math.min(OH - 1, Math.floor((r + 0.5) * chh));
-      var idx = (sy * OW + sx) * 4;
-      var R = pixels[idx], G = pixels[idx + 1], B = pixels[idx + 2];
-      var lum = Math.max(R, G, B) / 255;
-      var alpha = pixels[idx + 3] / 255;
-      if (alpha < 0.15) continue;
-      cells.push({
-        c: c, r: r,
-        R: R, G: G, B: B,
-        lum: lum,
-        seed: hash2(c * 3.1 + 1.7, r * 5.3 + 9.2)
-      });
-    }
-  }
-
+  var COLS = 100;
+  var CELL_ASPECT = 1.14;
+  var DURATION = 12;
   var RAMP = " .,:;i!~+*=x#%@&";
+
+  var img = new Image();
+  var ready = false;
+  var cells = [];
+  var ROWS = 130;
+
+  var cv = document.getElementById('sky');
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  var cellW = 10, cellH = 12, gridX = 0, gridY = 0, gridW = 0, gridH = 0, fontPx = 11;
+
+  var fullCanvas = null, dustCanvas = null, tempCanvas = null, maskCanvas = null, mctx = null;
+
+  var stars = [];
+  var rnd = mulberry32(20261224);
+  for (var s = 0; s < 300; s++) {
+    stars.push({
+      x: rnd(),
+      y: rnd(),
+      size: 0.5 + rnd() * 1.3,
+      phase: rnd() * Math.PI * 2,
+      speed: 0.5 + rnd() * 2.0,
+      big: rnd() < 0.12,
+      warm: rnd() < 0.25,
+      bright: 0.3 + rnd() * 0.7
+    });
+  }
+
   function rampChar(b) {
     var i = Math.floor(clamp(b, 0, 0.999) * RAMP.length);
     return RAMP[i];
   }
 
-  var stars = [];
-  var rnd = mulberry32(20261224);
-  for (var s = 0; s < 260; s++) {
-    stars.push({
-      x: rnd(),
-      y: rnd(),
-      size: 0.5 + rnd() * 1.5,
-      phase: rnd() * Math.PI * 2,
-      speed: 0.5 + rnd() * 2.0,
-      big: rnd() < 0.13,
-      warm: rnd() < 0.25,
-      bright: 0.35 + rnd() * 0.65
-    });
-  }
+  function buildCells() {
+    ROWS = Math.round(COLS * (img.naturalHeight / img.naturalWidth) / CELL_ASPECT);
+    var oc = document.createElement('canvas');
+    oc.width = COLS; oc.height = ROWS;
+    var octx = oc.getContext('2d');
+    octx.drawImage(img, 0, 0, COLS, ROWS);
+    var data = octx.getImageData(0, 0, COLS, ROWS).data;
 
-  var cv = document.getElementById('sky');
-  var ctx = cv.getContext('2d');
-  var W = 0, H = 0, DPR = 1;
-  var cellW = 10, cellH = 12, gridX = 0, gridY = 0, fontPx = 11;
+    cells = [];
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        var idx = (r * COLS + c) * 4;
+        var R = data[idx], G = data[idx + 1], B = data[idx + 2];
+        var m = Math.max(R, G, B);
+        if (m < 26) continue;
+        var val = Math.pow(m / 255, 0.8);
+        var seed = hash2(c * 3.1 + 1.7, r * 5.3 + 9.2);
+        cells.push({
+          c: c, r: r,
+          R: R, G: G, B: B,
+          val: val,
+          seed: seed,
+          ch: rampChar(val),
+          delay: 0.9 + (r / ROWS) * 2.7 + seed * 1.0
+        });
+      }
+    }
+  }
 
   function layout() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -288,23 +150,66 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
     var availW = W * 0.97;
-    var availH = Math.max(180, H - 110);
-    cellW = Math.min(availW / COLS, availH / (ROWS * 1.14));
-    cellH = cellW * 1.14;
+    var availH = Math.max(180, H - 112);
+    cellW = Math.min(availW / COLS, availH / (ROWS * CELL_ASPECT));
+    cellH = cellW * CELL_ASPECT;
     fontPx = cellW * 1.06;
-    var gridW = cellW * COLS;
-    var gridH = cellH * ROWS;
+    gridW = cellW * COLS;
+    gridH = cellH * ROWS;
     gridX = (W - gridW) / 2;
-    gridY = 54 + Math.max(0, (H - 54 - 18 - gridH) * 0.46);
+    gridY = 56 + Math.max(0, (H - 56 - 18 - gridH) * 0.46);
+
+    if (ready) renderCanvases();
   }
 
-  var DURATION = 12;
-  var start = performance.now();
+  function renderCanvases() {
+    var pw = Math.max(1, Math.round(gridW * DPR));
+    var ph = Math.max(1, Math.round(gridH * DPR));
 
-  for (var ci = 0; ci < cells.length; ci++) {
-    var cell = cells[ci];
-    cell.delay = 0.9 + (cell.r / ROWS) * 2.9 + cell.seed * 0.9;
-    cell.ch = rampChar(0.35 + cell.lum * 0.65);
+    fullCanvas = document.createElement('canvas');
+    fullCanvas.width = pw; fullCanvas.height = ph;
+    var fctx = fullCanvas.getContext('2d');
+
+    dustCanvas = document.createElement('canvas');
+    dustCanvas.width = pw; dustCanvas.height = ph;
+    var dctx = dustCanvas.getContext('2d');
+
+    tempCanvas = document.createElement('canvas');
+    tempCanvas.width = pw; tempCanvas.height = ph;
+    var tctx = tempCanvas.getContext('2d');
+    tempCanvas._ctx = tctx;
+
+    maskCanvas = document.createElement('canvas');
+    maskCanvas.width = COLS; maskCanvas.height = ROWS;
+    mctx = maskCanvas.getContext('2d');
+
+    var cwPx = (gridW / COLS) * DPR;
+    var chPx = (gridH / ROWS) * DPR;
+    var fpx = fontPx * DPR;
+    var fontStr = '600 ' + fpx.toFixed(2) + 'px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+
+    fctx.font = fontStr;
+    fctx.textAlign = 'center';
+    fctx.textBaseline = 'middle';
+    dctx.font = fontStr;
+    dctx.textAlign = 'center';
+    dctx.textBaseline = 'middle';
+
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var x = (cell.c + 0.5) * cwPx;
+      var y = (cell.r + 0.55) * chPx;
+
+      var rr = clamp(cell.R * 1.16 + 8, 0, 255) | 0;
+      var gg = clamp(cell.G * 1.05 + 6, 0, 255) | 0;
+      var bb = clamp(cell.B * 1.05 + 6, 0, 255) | 0;
+      fctx.fillStyle = 'rgb(' + rr + ',' + gg + ',' + bb + ')';
+      fctx.fillText(cell.ch, x, y);
+
+      var da = (0.20 + 0.45 * cell.val).toFixed(3);
+      dctx.fillStyle = 'rgba(226, 232, 246, ' + da + ')';
+      dctx.fillText(cell.ch, x, y);
+    }
   }
 
   function drawStars(t, overall) {
@@ -312,110 +217,103 @@
       var st = stars[i];
       var x = st.x * W, y = st.y * H;
       var tw = 0.5 + 0.5 * Math.sin(st.phase + t * st.speed);
-      var a = (0.18 + 0.72 * Math.pow(tw, 2.2)) * st.bright * overall;
+      var a = (0.16 + 0.68 * Math.pow(tw, 2.4)) * st.bright * overall;
       if (a < 0.015) continue;
       var col = st.warm ? '255, 228, 196' : '224, 232, 255';
       if (st.big) {
-        var len = 4 + st.size * 4.2 * (0.5 + tw);
+        var len = 4 + st.size * 3.6 * (0.5 + tw);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        var g = ctx.createRadialGradient(x, y, 0, x, y, len * 1.15);
-        g.addColorStop(0, 'rgba(' + col + ',' + (a * 0.34) + ')');
+        var g = ctx.createRadialGradient(x, y, 0, x, y, len * 1.1);
+        g.addColorStop(0, 'rgba(' + col + ',' + (a * 0.32) + ')');
         g.addColorStop(1, 'rgba(' + col + ',0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, len * 1.15, 0, Math.PI * 2);
+        ctx.arc(x, y, len * 1.1, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(' + col + ',' + (a * 0.85) + ')';
+        ctx.strokeStyle = 'rgba(' + col + ',' + (a * 0.8) + ')';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x - len, y); ctx.lineTo(x + len, y);
         ctx.moveTo(x, y - len); ctx.lineTo(x, y + len);
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(' + col + ',' + Math.min(1, a * 1.2) + ')';
+        ctx.fillStyle = 'rgba(' + col + ',' + Math.min(1, a * 1.15) + ')';
         ctx.beginPath();
-        ctx.arc(x, y, st.size * 0.75, 0, Math.PI * 2);
+        ctx.arc(x, y, st.size * 0.7, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       } else {
         ctx.fillStyle = 'rgba(' + col + ',' + a + ')';
         ctx.beginPath();
-        ctx.arc(x, y, st.size * 0.6, 0, Math.PI * 2);
+        ctx.arc(x, y, st.size * 0.55, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
 
   function drawBouquet(t) {
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '600 ' + fontPx.toFixed(2) + 'px ' + getComputedStyle(document.body).fontFamily;
+    var ghost = 1 - 0.55 * smooth(2.0, 6.2, t);
+    ctx.globalAlpha = ghost;
+    ctx.drawImage(dustCanvas, gridX, gridY, gridW, gridH);
+    ctx.globalAlpha = 1;
 
-    var glow = smooth(1.4, 6.2, t) * (0.82 + 0.18 * Math.sin(t * 1.7));
-    if (glow > 0.01) {
-      var cx = gridX + COLS * cellW * 0.5;
-      var cy = gridY + ROWS * cellH * 0.42;
-      var rad = COLS * cellW * 0.62;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      g.addColorStop(0, 'rgba(255, 36, 68, ' + (0.20 * glow) + ')');
-      g.addColorStop(0.55, 'rgba(190, 20, 48, ' + (0.09 * glow) + ')');
-      g.addColorStop(1, 'rgba(120, 0, 24, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
+    var mdata = mctx.createImageData(COLS, ROWS);
+    var md = mdata.data;
+    var started = false;
     for (var i = 0; i < cells.length; i++) {
       var cell = cells[i];
-      var x = gridX + (cell.c + 0.5) * cellW;
-      var y = gridY + (cell.r + 0.52) * cellH;
+      var fill = smooth(cell.delay, cell.delay + 1.1, t);
+      if (fill <= 0) continue;
+      started = true;
+      var p = (cell.r * COLS + cell.c) * 4;
+      md[p] = 255; md[p + 1] = 255; md[p + 2] = 255;
+      md[p + 3] = Math.round(fill * 255);
+    }
+    if (started) {
+      mctx.putImageData(mdata, 0, 0);
+      var tctx = tempCanvas._ctx;
+      tctx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.drawImage(fullCanvas, 0, 0);
+      tctx.globalCompositeOperation = 'destination-in';
+      tctx.imageSmoothingEnabled = false;
+      tctx.drawImage(maskCanvas, 0, 0, tempCanvas.width, tempCanvas.height);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.imageSmoothingEnabled = true;
+      ctx.drawImage(tempCanvas, gridX, gridY, gridW, gridH);
+    }
 
-      var fill = smooth(cell.delay, cell.delay + 1.25, t);
-      var twinkle = 0.72 + 0.28 * Math.sin(t * (1.2 + cell.seed * 2.2) + cell.seed * 40);
-
-      if (fill <= 0) {
-        var ga = 0.10 + 0.17 * twinkle;
-        ctx.fillStyle = 'rgba(206, 214, 236, ' + ga.toFixed(3) + ')';
-        ctx.fillText(cell.ch, x, y);
-        continue;
-      }
-
-      var flash = Math.sin(Math.PI * fill);
-      var r = cell.R, g2 = cell.G, b = cell.B;
-      if (flash > 0.01) {
-        r = r + (255 - r) * flash * 0.55;
-        g2 = g2 + (245 - g2) * flash * 0.55;
-        b = b + (255 - b) * flash * 0.55;
-      }
-
-      var spark = Math.pow(0.5 + 0.5 * Math.sin(t * (2.1 + cell.seed * 3.4) + cell.seed * 57 + cell.r * 0.6), 14);
-      spark *= smooth(1.6, 6.4, t);
-
-      var boost = (0.95 + 0.18 * twinkle) * (0.7 + 0.3 * fill);
-      var rr = clamp(r * boost + 170 * spark, 0, 255) | 0;
-      var gg = clamp(g2 * boost + 160 * spark, 0, 255) | 0;
-      var bb = clamp(b * boost + 160 * spark, 0, 255) | 0;
-      var alpha = clamp(0.5 + 0.5 * fill + 0.1 * twinkle, 0, 1);
-
-      ctx.fillStyle = 'rgba(' + rr + ',' + gg + ',' + bb + ',' + alpha.toFixed(3) + ')';
-      if (spark > 0.35) {
+    var bloom = smooth(1.4, 5.6, t);
+    if (bloom > 0.01 && cells.length) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 ' + (fontPx * 1.15).toFixed(2) + 'px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
+      var cw = gridW / COLS, ch = gridH / ROWS;
+      for (var q = 0; q < 70; q++) {
+        var k = Math.floor(t * 9 + q * 1.31);
+        var h = hash2(q * 2.17 + 0.4, k * 3.3);
+        var h2 = hash2(q * 5.71 + 1.3, k * 1.9);
+        if (h2 > 0.42) continue;
+        var idx = Math.floor(h * cells.length);
+        var sc = cells[idx];
+        var tw = Math.abs(Math.sin(k * 1.7 + q));
+        var a = Math.pow(tw, 5) * bloom;
+        if (a < 0.25) continue;
+        var px = gridX + (sc.c + 0.5) * cw;
+        var py = gridY + (sc.r + 0.55) * ch;
         ctx.save();
-        ctx.shadowColor = 'rgba(255, 235, 235, 0.9)';
-        ctx.shadowBlur = 8 + 10 * spark;
-        ctx.fillStyle = 'rgba(255, 248, 244, ' + clamp(0.55 + spark, 0, 1).toFixed(3) + ')';
-        ctx.fillText(cell.ch, x, y);
+        ctx.shadowColor = 'rgba(255, 238, 238, 0.95)';
+        ctx.shadowBlur = 6 + 8 * a;
+        ctx.fillStyle = 'rgba(255, 250, 248, ' + Math.min(1, 0.5 + a).toFixed(3) + ')';
+        ctx.fillText(sc.ch, px, py);
         ctx.restore();
-      } else {
-        ctx.fillText(cell.ch, x, y);
       }
     }
   }
+
+  var start = performance.now();
 
   function frame(now) {
     var elapsed = (now - start) / 1000;
@@ -428,21 +326,35 @@
     ctx.fillRect(0, 0, W, H);
 
     drawStars(t, intro * outro);
-    drawBouquet(t);
+    if (ready) {
+      ctx.globalAlpha = intro * outro;
+      drawBouquet(t);
+      ctx.globalAlpha = 1;
+    }
 
-    var vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.25, W / 2, H * 0.45, Math.max(W, H) * 0.78);
+    var vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.28, W / 2, H * 0.45, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.5)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
 
     requestAnimationFrame(frame);
   }
 
+  function init() {
+    buildCells();
+    ready = true;
+    layout();
+    setTimeout(layout, 60);
+  }
+
+  img.onload = init;
+  img.src = 'data:image/jpeg;base64,' + (window.__B || '');
+  if (img.complete && img.naturalWidth) init();
+
   window.addEventListener('resize', layout);
-  window.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 140); });
   layout();
-  setTimeout(layout, 60);
   requestAnimationFrame(frame);
 })();
 </script>
