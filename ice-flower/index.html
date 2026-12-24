@@ -106,11 +106,11 @@
   var field = [];
   var fr = mulberry32(909);
   for (var i = 0; i < 135; i++) {
-    var depth = Math.pow(fr(), 0.62);
+    var depth = Math.pow(fr(), 1.15);
     field.push({
       x: 0.02 + fr() * 0.96,
       depth: depth,
-      k: 0.75 + fr() * 0.7,
+      k: 0.68 + fr() * 0.55,
       delay: 4.9 + depth * 1.3 + fr() * 2.1,
       rot: (fr() - 0.5) * 0.5,
       tint: fr()
@@ -477,8 +477,8 @@
       if (open <= 0.01) continue;
       var fy = hor + 8 + f.depth * (H - hor) * 1.02;
       var fx = f.x * W;
-      var sz = MN * (0.030 + f.depth * 0.085) * f.k;
-      var al = open * (0.30 + 0.52 * f.depth);
+      var sz = MN * (0.032 + f.depth * 0.070) * f.k;
+      var al = open * (0.24 + 0.42 * f.depth);
 
       // reflection
       ctx.save();
@@ -496,8 +496,8 @@
       ctx.globalAlpha = clamp(al, 0, 1);
       ctx.globalCompositeOperation = 'lighter';
       var glowG = ctx.createRadialGradient(fx, fy, 0, fx, fy, sz * 1.4);
-      glowG.addColorStop(0, 'rgba(255, 185, 140, ' + (0.26 * al).toFixed(3) + ')');
-      glowG.addColorStop(0.5, 'rgba(140, 200, 250, ' + (0.14 * al).toFixed(3) + ')');
+      glowG.addColorStop(0, 'rgba(255, 185, 140, ' + (0.16 * al).toFixed(3) + ')');
+      glowG.addColorStop(0.5, 'rgba(140, 200, 250, ' + (0.08 * al).toFixed(3) + ')');
       glowG.addColorStop(1, 'rgba(100, 160, 230, 0)');
       ctx.fillStyle = glowG;
       ctx.beginPath();
