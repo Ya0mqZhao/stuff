@@ -1,275 +1,282 @@
-// marry-me scene, part 2 of 6. Loaded in order by index.html; parts share one global scope.
+// marry-me scene, part 2 of 2: bouquet reveal, glowing ring overlay, proposal text and main loop.
 'use strict';
 
-  function buildRose(cfg) {
-    var rng = mulberry32(cfg.seed);
-    var petals = [];
-    for (var li = 0; li < LAYERS.length; li++) {
-      var L = LAYERS[li];
-      for (var j = 0; j < L.n; j++) {
-        var dir = (li % 2 === 0 ? 1 : -1) * (rng() < 0.22 ? -1 : 1);
-        petals.push({
-          layer: L.layer,
-          angle: cfg.baseRot + li * 0.27 + j * TAU / L.n + (rng() - 0.5) * 0.27,
-          r0: L.r0 * (0.88 + rng() * 0.24),
-          len: L.r1 * (0.91 + rng() * 0.12),
-          w: L.w * (0.88 + rng() * 0.24),
-          bend: L.bend * (0.80 + rng() * 0.42) * dir,
-          spiral: (li % 2 === 0 ? 1 : -1) * (0.24 + rng() * 0.34),
-          ruffle: 0.060 + rng() * 0.115,
-          rf: 3.2 + rng() * 2.7,
-          ph2: rng() * TAU,
-          delay: L.delay + rng() * 0.035,
-          shp: rng() * TAU,
-          shs: 0.7 + rng() * 1.5,
-          wob: rng() * TAU,
-          Cx: new Float32Array(PN), Cy: new Float32Array(PN),
-          Lx: new Float32Array(PN), Ly: new Float32Array(PN),
-          Rx: new Float32Array(PN), Ry: new Float32Array(PN)
-        });
-      }
-    }
-    petals.sort(function (a, b) { return a.layer - b.layer; });
-
-    var rims = [];
-    for (var k = 0; k < 14; k++) {
-      rims.push({
-        front: k % 2 === 0,
-        a: cfg.baseRot * 0.45 + k * TAU / 14 + (rng() - 0.5) * 0.30,
-        span: 0.38 + rng() * 0.27,
-        rIn: 0.695 + rng() * 0.13,
-        rOut: 1.035 + rng() * 0.135,
-        w: 0.040 + rng() * 0.033,
-        delay: 0.015 + rng() * 0.15,
-        spin: (rng() < 0.5 ? -1 : 1) * (0.22 + rng() * 0.24),
-        ph: rng() * TAU,
-        shp: rng() * TAU,
-        shs: 0.8 + rng() * 1.2
-      });
-    }
-
-    var tendrils = [];
-    for (var d = 0; d < 8; d++) {
-      tendrils.push({
-        a: cfg.baseRot * 0.3 + d * TAU / 8 + (rng() - 0.5) * 0.36,
-        curl: (d % 2 === 0 ? 1 : -1) * (0.55 + rng() * 0.6),
-        rIn: 0.74 + rng() * 0.10,
-        rOut: 1.055 + rng() * 0.125,
-        delay: 0.03 + rng() * 0.14,
-        spin: (rng() < 0.5 ? -1 : 1) * (0.15 + rng() * 0.25),
-        ph: rng() * TAU,
-        w: 0.95 + rng() * 0.75,
-        colIdx: (rng() * 3) | 0,
-        front: d % 2 === 0,
-        shp: rng() * TAU,
-        shs: 0.8 + rng() * 1.3
-      });
-    }
-
-    var core = [];
-    for (var q = 0; q < 26; q++) {
-      core.push({
-        a0: rng() * TAU,
-        turns: 0.55 + rng() * 1.1,
-        r0: 0.018 + rng() * 0.045,
-        r1: 0.14 + rng() * 0.17,
-        dir: rng() < 0.5 ? -1 : 1,
-        ph: rng() * TAU,
-        lw: 0.8 + rng() * 1.5,
-        ci: (rng() * CORE_COLS.length) | 0,
-        al: 0.34 + rng() * 0.42,
-        sp: 0.7 + rng() * 1.4
-      });
-    }
-    cfg.petals = petals;
-    cfg.rims = rims;
-    cfg.tendrils = tendrils;
-    cfg.core = core;
-    return cfg;
-  }
-  for (var ri = 0; ri < ROSES.length; ri++) buildRose(ROSES[ri]);
-
-  function openAt(t, rose) {
-    var up = smooth(rose.openStart, rose.openStart + rose.openDur, t);
-    var down = smooth(rose.closeStart, rose.closeStart + rose.closeDur, t);
-    return clamp(up * (1 - down), 0, 1);
-  }
-  function presenceAt(t, rose) {
-    return smooth(rose.budStart, rose.budEnd, t) * (1 - smooth(14.50, 14.94, t));
-  }
-  function ringPresence(t) {
-    return smooth(0.70, 2.25, t) * (1 - smooth(13.85, 14.55, t));
-  }
-  function ringRise(t) {
-    return (1 - easeOut(smooth(0.70, 3.00, t))) * RING.rise + smooth(13.85, 14.55, t) * 46;
-  }
-
-  // ---------- stems and leaves (laid out to match the screen height) ----------
-  var STEMS = [];
-  var LEAVES = [];
-  var STEM_COLS = [
-    [66, 136, 98], [150, 48, 92], [222, 100, 134], [250, 170, 150],
-    [255, 212, 202], [198, 70, 112], [86, 150, 110], [124, 36, 78], [232, 130, 152]
-  ];
-  var STEM_W = [4.2, 4.6, 3.9, 3.6, 5.4, 4.4, 3.9, 4.3, 3.6];
-
-  function buildStems() {
-    STEMS = [];
-    LEAVES = [];
-    var baseX = [476, 524, 458, 542];
-    var widths = [14.5, 14.0, 12.5, 13.0];
-    var delays = [0.00, 0.08, 0.16, 0.22];
-    var dxs = [14, -14, 26, -26];
-    for (var i = 0; i < ROSES.length; i++) {
-      var r = ROSES[i];
-      var p0x = baseX[i], p0y = M.H + 50;
-      var p3x = r.cx + dxs[i];
-      var p3y = r.cy + r.R * 0.42;
-      var dy = p0y - p3y;
-      var dx = p3x - p0x;
-      var st = {
-        p: [[p0x, p0y],
-            [p0x + dx * 0.06, p0y - dy * 0.36],
-            [p3x - dx * 0.26, p3y + dy * 0.24],
-            [p3x, p3y]],
-        width: widths[i], delay: delays[i], wav: 1.8
-      };
-      STEMS.push(st);
-      var side = r.fx < 0.5 ? -1 : 1;
-      var b1 = cubic2(st.p, 0.60);
-      var b2 = cubic2(st.p, 0.78);
-      var b3 = cubic2(st.p, 0.70);
-      LEAVES.push({ b: b1, t: [b1[0] + side * (118 + i * 6), b1[1] - 74 + (i % 2) * 20], w: 34, delay: r.budStart + 0.34, dark: 0 });
-      LEAVES.push({ b: b2, t: [b2[0] + side * (98 - (i % 2) * 12), b2[1] - 46], w: 27, delay: r.budStart + 0.46, dark: 0.12 });
-      LEAVES.push({ b: b3, t: [b3[0] - side * 86, b3[1] - 52], w: 22, delay: r.budStart + 0.52, dark: 0.22 });
-    }
-  }
-
-  // ---------- background: soft haze + faint smoke ----------
-  var SMOKE = [];
-  var WISPS = [];
-  function buildAtmosphere() {
-    SMOKE = [];
-    var defs = [
-      [0.30, 0.10, 150, 0.050, '150,138,184'],
-      [0.66, 0.16, 130, 0.040, '168,132,168'],
-      [0.50, 0.05, 140, 0.042, '132,142,186'],
-      [0.20, 0.30, 140, 0.040, '170,96,140'],
-      [0.82, 0.35, 150, 0.036, '132,142,186'],
-      [0.50, 0.50, 215, 0.030, '150,138,184'],
-      [0.12, 0.58, 140, 0.034, '168,112,150'],
-      [0.88, 0.62, 150, 0.030, '150,138,184'],
-      [0.35, 0.78, 170, 0.026, '160,100,140'],
-      [0.70, 0.86, 170, 0.026, '132,142,186'],
-      [0.50, 0.96, 190, 0.024, '150,110,150']
-    ];
-    var rng = mulberry32(4411);
-    for (var i = 0; i < defs.length; i++) {
-      SMOKE.push({
-        x: defs[i][0] * VW, y: defs[i][1] * M.H, r: defs[i][2], a: defs[i][3],
-        ph: rng() * TAU, sp: 0.16 + rng() * 0.18, dx: 10 + rng() * 16, dy: 6 + rng() * 9,
-        col: defs[i][4]
-      });
-    }
-    WISPS = [];
-    var rng2 = mulberry32(8823);
-    for (var w = 0; w < 7; w++) {
-      var x0 = RING.x - 170 + rng2() * 340, y0 = RING.y + 60 + rng2() * 180;
-      WISPS.push({
-        p: [[x0, y0], [x0 - 34 + rng2() * 70, y0 - 100 - rng2() * 60],
-            [x0 - 45 + rng2() * 100, y0 - 200 - rng2() * 70], [x0 - 30 + rng2() * 95, y0 - 290 - rng2() * 90]],
-        w: 16 + rng2() * 20, a: 0.016 + rng2() * 0.014, ph: rng2() * TAU, sp: 0.14 + rng2() * 0.12
-      });
-    }
-  }
-
-  function drawBackdrop(t) {
-    var c = ctx;
+  // tapered four-point sparkle glint
+  function drawGlint(c, x, y, size, alpha, rot) {
+    if (alpha <= 0.01 || size <= 0.5) return;
     c.save();
+    c.translate(x, y);
+    c.rotate(rot);
     c.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < SMOKE.length; i++) {
-      var s = SMOKE[i];
-      var x = s.x + Math.sin(t * s.sp + s.ph) * s.dx + Math.sin(t * 0.19 + s.ph * 2.1) * s.dx * 0.4;
-      var y = s.y + Math.cos(t * s.sp * 0.8 + s.ph) * s.dy;
-      var g = c.createRadialGradient(x, y, 0, x, y, s.r);
-      g.addColorStop(0, 'rgba(' + s.col + ',' + s.a.toFixed(3) + ')');
-      g.addColorStop(0.55, 'rgba(' + s.col + ',' + (s.a * 0.5).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(' + s.col + ',0)');
-      c.fillStyle = g;
-      c.beginPath(); c.arc(x, y, s.r, 0, TAU); c.fill();
-    }
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    for (var w = 0; w < WISPS.length; w++) {
-      var q = WISPS[w];
-      var swx = Math.sin(t * q.sp + q.ph) * 14;
-      var swy = Math.cos(t * q.sp * 0.7 + q.ph) * 8;
+    var halo = c.createRadialGradient(0, 0, 0, 0, 0, size * 0.8);
+    halo.addColorStop(0, 'rgba(255,255,255,' + (0.60 * alpha).toFixed(3) + ')');
+    halo.addColorStop(0.35, 'rgba(205,228,255,' + (0.22 * alpha).toFixed(3) + ')');
+    halo.addColorStop(1, 'rgba(160,200,255,0)');
+    c.fillStyle = halo;
+    c.beginPath(); c.arc(0, 0, size * 0.8, 0, Math.PI * 2); c.fill();
+    var gr = c.createLinearGradient(-size, 0, size, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.28, 'rgba(232,244,255,' + (0.55 * alpha).toFixed(3) + ')');
+    gr.addColorStop(0.5, 'rgba(255,255,255,' + (0.96 * alpha).toFixed(3) + ')');
+    gr.addColorStop(0.72, 'rgba(232,244,255,' + (0.55 * alpha).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gr;
+    for (var k = 0; k < 2; k++) {
+      var len = k === 0 ? size : size * 0.86;
+      var wid = size * 0.135;
       c.beginPath();
-      for (var k = 0; k <= 16; k++) {
-        var u = k / 16;
-        var px = cubic1(q.p[0][0], q.p[1][0], q.p[2][0], q.p[3][0], u) + swx * u + Math.sin(u * 7 + q.ph) * 7;
-        var py = cubic1(q.p[0][1], q.p[1][1], q.p[2][1], q.p[3][1], u) + swy * u;
-        if (k === 0) c.moveTo(px, py); else c.lineTo(px, py);
-      }
-      c.strokeStyle = 'rgba(160,160,208,' + (q.a * 0.62).toFixed(3) + ')';
-      c.lineWidth = q.w * 1.55;
-      c.stroke();
-      c.strokeStyle = 'rgba(196,192,228,' + (q.a * 0.40).toFixed(3) + ')';
-      c.lineWidth = q.w * 0.55;
-      c.stroke();
+      c.moveTo(-len, 0);
+      c.quadraticCurveTo(0, -wid, len, 0);
+      c.quadraticCurveTo(0, wid, -len, 0);
+      c.fill();
+      c.rotate(Math.PI / 2);
     }
     c.restore();
   }
 
-  function drawHalos(t) {
+  // glints on the ring: fx, fy are fractions of the ring image (gem is top centre)
+  var GLINTS = [
+    { fx: 0.492, fy: 0.160, s: 0.30, sp: 2.3, ph: 0.4, rot: 0.10, base: 0.36 },
+    { fx: 0.385, fy: 0.112, s: 0.18, sp: 1.6, ph: 2.0, rot: -0.20, base: 0.18 },
+    { fx: 0.600, fy: 0.142, s: 0.17, sp: 2.8, ph: 4.1, rot: 0.25, base: 0.16 },
+    { fx: 0.300, fy: 0.200, s: 0.14, sp: 2.0, ph: 1.1, rot: 0.00, base: 0.14 },
+    { fx: 0.155, fy: 0.600, s: 0.13, sp: 1.4, ph: 3.3, rot: 0.00, base: 0.16 },
+    { fx: 0.830, fy: 0.640, s: 0.13, sp: 2.5, ph: 5.4, rot: 0.00, base: 0.14 }
+  ];
+
+  function ringState(t) {
+    var up = smooth(1.9, 3.4, t);
+    var down = smooth(DURATION - 1.35, DURATION - 0.45, t);
+    var rp = up * (1 - down);
+    var rise = (1 - easeOut(smooth(1.9, 3.5, t))) * 26 + down * 14;
+    var sc = 0.86 + 0.14 * easeOut(smooth(1.9, 3.4, t));
+    var bob = Math.sin(t * 1.15 + 0.5) * 2.2;
+    var cx = gridX + gridW * 0.5 + Math.sin(t * 0.42 + 1.1) * 1.5;
+    var cy = gridY + gridH * 0.468 + rise + bob;
+    return { rp: rp, sc: sc, cx: cx, cy: cy };
+  }
+
+  // the diamond ring: character-art ring, soft halo, bright sparkle glints
+  function drawRing(t, fade) {
+    if (!ringReady || !ringCanvas) return;
+    var st = ringState(t);
+    var rp = st.rp;
+    if (rp <= 0.004) return;
     var c = ctx;
+    var rw = ringW * st.sc, rh = ringH * st.sc;
+    var rx = st.cx - rw * 0.5, ry = st.cy - rh * 0.5;
+    var pulse = 0.86 + 0.14 * Math.sin(t * 1.5 + 0.4);
+    var gx = rx + rw * 0.493, gy = ry + rh * 0.165;
+
+    // soft dark backing so the ring reads clearly against the roses
+    c.save();
+    c.translate(st.cx, st.cy);
+    c.scale(1, 1.12);
+    var dg = c.createRadialGradient(0, 0, rw * 0.10, 0, 0, rw * 0.62);
+    dg.addColorStop(0, 'rgba(0,0,0,' + (0.50 * rp * fade).toFixed(3) + ')');
+    dg.addColorStop(0.62, 'rgba(0,0,0,' + (0.32 * rp * fade).toFixed(3) + ')');
+    dg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = dg;
+    c.beginPath(); c.arc(0, 0, rw * 0.62, 0, Math.PI * 2); c.fill();
+    c.restore();
+
+    // cool white halo glow
     c.save();
     c.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < ROSES.length; i++) {
-      var r = ROSES[i];
-      var o = openAt(t, r), pres = presenceAt(t, r);
-      var a = pres * (0.15 + 0.85 * o);
-      if (a <= 0.004) continue;
-      var cx = r.cx + Math.sin(t * 0.5 + r.seed) * 3;
-      var cy = r.cy + Math.cos(t * 0.43 + r.seed) * 2;
-      var R = r.R * 1.88;
-      var g = c.createRadialGradient(cx, cy, r.R * 0.05, cx, cy, R);
-      g.addColorStop(0, 'rgba(174,34,90,' + (0.64 * a).toFixed(3) + ')');
-      g.addColorStop(0.32, 'rgba(120,22,68,' + (0.46 * a).toFixed(3) + ')');
-      g.addColorStop(0.65, 'rgba(66,12,42,' + (0.22 * a).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g;
-      c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill();
-      g = c.createRadialGradient(cx, cy, 0, cx, cy, r.R * 0.64);
-      g.addColorStop(0, 'rgba(255,136,154,' + (0.12 * a).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,80,120,0)');
-      c.fillStyle = g;
-      c.beginPath(); c.arc(cx, cy, r.R * 0.64, 0, TAU); c.fill();
-    }
-    // soft halo behind the ring
-    var rp = ringPresence(t);
-    if (rp > 0.004) {
-      var rise = ringRise(t);
-      var bob = Math.sin(t * 0.85 + 0.4) * 5.5;
-      var rx = RING.x + Math.sin(t * 0.43 + 1.3) * 2.2;
-      var ry = RING.y - 40 + bob + rise;
-      var pulse = 0.84 + 0.16 * Math.sin(t * 1.1 + 0.5);
-      var ha = rp * pulse;
-      var HR = 500;
-      var hg = c.createRadialGradient(rx, ry, 30, rx, ry, HR);
-      hg.addColorStop(0, 'rgba(255,236,224,' + (0.22 * ha).toFixed(3) + ')');
-      hg.addColorStop(0.28, 'rgba(214,222,255,' + (0.15 * ha).toFixed(3) + ')');
-      hg.addColorStop(0.6, 'rgba(150,120,170,' + (0.07 * ha).toFixed(3) + ')');
-      hg.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = hg;
-      c.beginPath(); c.arc(rx, ry, HR, 0, TAU); c.fill();
-      // brighter halo around the gem
-      var gx = rx, gy = RING.y - RING.RB + 8 + bob + rise;
-      hg = c.createRadialGradient(gx, gy, 0, gx, gy, RING.RG * 2.3);
-      hg.addColorStop(0, 'rgba(226,240,255,' + (0.30 * ha).toFixed(3) + ')');
-      hg.addColorStop(0.5, 'rgba(180,210,255,' + (0.10 * ha).toFixed(3) + ')');
-      hg.addColorStop(1, 'rgba(140,170,240,0)');
-      c.fillStyle = hg;
-      c.beginPath(); c.arc(gx, gy, RING.RG * 2.3, 0, TAU); c.fill();
-    }
+    var hg = c.createRadialGradient(gx, gy, rw * 0.05, gx, gy, rw * 0.95);
+    hg.addColorStop(0, 'rgba(206,226,255,' + (0.34 * rp * pulse * fade).toFixed(3) + ')');
+    hg.addColorStop(0.4, 'rgba(150,180,250,' + (0.13 * rp * pulse * fade).toFixed(3) + ')');
+    hg.addColorStop(1, 'rgba(100,130,230,0)');
+    c.fillStyle = hg;
+    c.beginPath(); c.arc(gx, gy, rw * 0.95, 0, Math.PI * 2); c.fill();
     c.restore();
+
+    // white starlight ghost chars, then the colored character-art ring
+    c.globalAlpha = fade * rp * (0.62 + 0.16 * Math.sin(t * 2.1));
+    c.drawImage(ringDust, rx, ry, rw, rh);
+    c.globalAlpha = fade * rp * smooth(2.1, 3.5, t);
+    c.drawImage(ringCanvas, rx, ry, rw, rh);
+    c.globalAlpha = 1;
+
+    // a few white chars flash on the gem, as in the rose-day bloom
+    var rb = smooth(2.5, 4.2, t) * rp * fade;
+    if (rb > 0.02 && ringCells.length) {
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '700 ' + (fontPx * 1.05).toFixed(2) + 'px ' + MONO;
+      var cw = rw / RING_COLS, ch = rh / RING_ROWS;
+      for (var q = 0; q < 16; q++) {
+        var k = Math.floor(t * 6 + q * 1.53);
+        var h = hash2(q * 2.31 + 0.7, k * 3.1);
+        var h2 = hash2(q * 4.9 + 1.9, k * 2.3);
+        if (h2 > 0.5) continue;
+        var sc = ringCells[Math.floor(h * ringCells.length)];
+        if (sc.r > RING_ROWS * 0.30) continue;
+        var tw = Math.abs(Math.sin(k * 1.9 + q));
+        var a = Math.pow(tw, 4) * rb;
+        if (a < 0.22) continue;
+        c.save();
+        c.shadowColor = 'rgba(240, 246, 255, 0.95)';
+        c.shadowBlur = 5 + 7 * a;
+        c.fillStyle = 'rgba(250, 252, 255, ' + Math.min(1, 0.55 + 0.6 * a).toFixed(3) + ')';
+        c.fillText(sc.ch, rx + (sc.c + 0.5) * cw, ry + (sc.r + 0.55) * ch);
+        c.restore();
+      }
+    }
+
+    // bright sparkle glints
+    for (var i = 0; i < GLINTS.length; i++) {
+      var gl = GLINTS[i];
+      var w = 0.5 + 0.5 * Math.sin(t * gl.sp + gl.ph);
+      var al = fade * rp * (gl.base + (1 - gl.base) * Math.pow(w, 2.2));
+      var sz = gl.s * rw * (0.70 + 0.46 * w);
+      drawGlint(c, rx + gl.fx * rw, ry + gl.fy * rh, sz, al, gl.rot + 0.07 * Math.sin(t * 0.6 + gl.ph));
+    }
   }
+
+  // bouquet: white starlight ghost, then cells fill in with color, then bloom flashes
+  function drawBouquet(t, fade) {
+    if (!bouquetReady || !cells.length) return;
+    var c = ctx;
+    var ghost = 1 - 0.55 * smooth(2.0, 6.2, t);
+    c.globalAlpha = fade * ghost;
+    c.drawImage(dustCanvas, gridX, gridY, gridW, gridH);
+    c.globalAlpha = fade;
+
+    var mdata = mctx.createImageData(COLS, ROWS);
+    var md = mdata.data;
+    var started = false;
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var fill = smooth(cell.delay, cell.delay + 1.1, t);
+      if (fill <= 0) continue;
+      started = true;
+      var p = (cell.r * COLS + cell.c) * 4;
+      md[p] = 255; md[p + 1] = 255; md[p + 2] = 255;
+      md[p + 3] = Math.round(fill * 255);
+    }
+    if (started) {
+      mctx.putImageData(mdata, 0, 0);
+      var tctx = tempCanvas._ctx;
+      tctx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.drawImage(fullCanvas, 0, 0);
+      tctx.globalCompositeOperation = 'destination-in';
+      tctx.imageSmoothingEnabled = false;
+      tctx.drawImage(maskCanvas, 0, 0, tempCanvas.width, tempCanvas.height);
+      tctx.globalCompositeOperation = 'source-over';
+      tctx.imageSmoothingEnabled = true;
+      c.globalAlpha = fade;
+      c.drawImage(tempCanvas, gridX, gridY, gridW, gridH);
+    }
+
+    // white starlight bloom: random chars flash bright over the bouquet
+    var bloom = smooth(1.4, 5.6, t);
+    if (bloom > 0.01) {
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '700 ' + (fontPx * 1.05).toFixed(2) + 'px ' + MONO;
+      var cw = gridW / COLS, ch = gridH / ROWS;
+      for (var q = 0; q < 70; q++) {
+        var k = Math.floor(t * 9 + q * 1.31);
+        var h = hash2(q * 2.17 + 0.4, k * 3.3);
+        var h2 = hash2(q * 5.71 + 1.3, k * 1.9);
+        if (h2 > 0.42) continue;
+        var idx = Math.floor(h * cells.length);
+        var sc = cells[idx];
+        var tw = Math.abs(Math.sin(k * 1.7 + q));
+        var a = Math.pow(tw, 5) * bloom;
+        if (a < 0.25) continue;
+        var px = gridX + (sc.c + 0.5) * cw;
+        var py = gridY + (sc.r + 0.55) * ch;
+        c.save();
+        c.shadowColor = 'rgba(255, 238, 238, 0.95)';
+        c.shadowBlur = 6 + 8 * a;
+        c.fillStyle = 'rgba(255, 250, 248, ' + (fade * Math.min(1, 0.5 + a)).toFixed(3) + ')';
+        c.fillText(sc.ch, px, py);
+        c.restore();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- proposal text ----------
+  function updateText(t, fade) {
+    var tin = smooth(1.9, 3.7, t);
+    var tout = 1 - smooth(DURATION - 1.75, DURATION - 0.85, t);
+    var op = tin * tout * fade;
+    var y = (1 - easeOut(tin)) * 16 - (1 - tout) * 8;
+    proposalEl.style.opacity = op.toFixed(3);
+    proposalEl.style.transform = 'translate(-50%, -50%) translateY(' + y.toFixed(2) + 'px)';
+  }
+
+  // ---------- main loop, freeze hook ----------
+  var startTime = performance.now();
+  var frameCount = 0;
+  var manualT = null;
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.has('t')) {
+      var qv = parseFloat(params.get('t'));
+      if (isFinite(qv)) manualT = ((qv % DURATION) + DURATION) % DURATION;
+    }
+  } catch (e) { manualT = null; }
+
+  function render(t) {
+    var intro = smooth(0, 0.7, t);
+    var outro = 1 - smooth(DURATION - 0.9, DURATION - 0.08, t);
+    var fade = intro * outro;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+
+    drawStars(t, fade);
+    drawBouquet(t, fade);
+    drawRing(t, fade);
+
+    var vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.28, W / 2, H * 0.45, Math.max(W, H) * 0.8);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+
+    updateText(t, fade);
+    frameCount++;
+  }
+
+  function tick(now) {
+    if (manualT === null) {
+      var t = (((now - startTime) / 1000) % DURATION + DURATION) % DURATION;
+      render(t);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // small public hook, also handy for previews with ?t=7
+  window.__marryMe = {
+    get frame() { return frameCount; },
+    get time() { return manualT !== null ? manualT : (((performance.now() - startTime) / 1000) % DURATION); },
+    renderAt: function (t) { render(((t % DURATION) + DURATION) % DURATION); },
+    stop: function () { manualT = typeof arguments[0] === 'number' ? arguments[0] : 0; render(manualT); }
+  };
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 140); });
+  bouquet.onload = function () {
+    buildCells();
+    bouquetReady = true;
+    layout();
+    setTimeout(layout, 60);
+    if (manualT !== null) render(manualT);
+  };
+  ring.onload = function () {
+    buildRingCells();
+    ringReady = true;
+    layout();
+    setTimeout(layout, 60);
+    if (manualT !== null) render(manualT);
+  };
+  layout();
+  if (manualT !== null) render(manualT);
+  requestAnimationFrame(tick);
