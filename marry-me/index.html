@@ -16,44 +16,29 @@
     background: #000;
     overflow: hidden;
     overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    color: #fff;
-    -webkit-tap-highlight-color: transparent;
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color: #e8e8ec;
     -webkit-text-size-adjust: 100%;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  .reel {
+  #sky {
     position: fixed;
-    left: 50%;
-    top: 0;
-    width: 100vw;
-    height: 100vh;
-    height: 100svh;
-    transform: translateX(-50%);
-    background: #000;
-    overflow: hidden;
-  }
-  /* On wide screens, keep the reel portrait and centered. */
-  @media (min-aspect-ratio: 4/5) {
-    .reel { width: min(100vw, 62vh); width: min(100vw, 62svh); }
-  }
-  #scene {
-    position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     display: block;
-    z-index: 0;
   }
   .proposal {
-    position: absolute;
+    position: fixed;
     left: 50%;
-    top: 15.5%;
-    margin: 0;
+    top: 8.6%;
     width: max-content;
+    margin: 0;
     text-align: center;
     z-index: 2;
     pointer-events: none;
@@ -75,17 +60,11 @@
 </style>
 </head>
 <body>
-<main class="reel" id="reel" aria-label="A marriage proposal">
-  <canvas id="scene" role="img" aria-label="A glowing diamond ring with a faceted brilliant-cut gemstone and a polished silver band, surrounded by glowing pink and peach ribbon roses on green stems, with drifting sparkles and a soft halo on a black background."></canvas>
-  <div class="proposal" id="proposal" aria-live="polite">
-    <h1>Will you marry me?</h1>
-  </div>
-</main>
+<canvas id="sky" role="img" aria-label="A bouquet of red roses in white wrapping, drawn as glowing colored character art under a starry sky. A sparkling diamond ring glows in front of the roses and the words Will you marry me appear above."></canvas>
+<div class="proposal" id="proposal" aria-live="polite">
+  <h1>Will you marry me?</h1>
+</div>
 <script src="scene-01.js"></script>
 <script src="scene-02.js"></script>
-<script src="scene-03.js"></script>
-<script src="scene-04.js"></script>
-<script src="scene-05.js"></script>
-<script src="scene-06.js"></script>
 </body>
 </html>
