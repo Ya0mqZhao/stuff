@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#02030a">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="A little starry sky from Manqi to Calvin.">
@@ -80,7 +81,7 @@
 
   /* ---------- Stars ---------- */
   .star {
-    position: absolute; width: 50px; height: 50px;
+    position: absolute; width: 46px; height: 46px;
     transform: translate(-50%, -50%);
     padding: 0; margin: 0; border: 0; background: none;
     display: grid; place-items: center;
@@ -148,10 +149,10 @@
   .note {
     position: absolute; left: 0; top: 0; z-index: 9;
     display: block; margin: 0;
-    max-width: min(250px, 70vw);
-    padding: 11px 15px 12px;
+    max-width: min(250px, 57vw);
+    padding: 9px 14px 10px;
     border: 1px solid rgba(255, 226, 200, .22);
-    border-radius: 16px;
+    border-radius: 15px;
     background: linear-gradient(180deg, rgba(24, 28, 58, .82), rgba(10, 12, 30, .86));
     -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
     box-shadow:
@@ -160,10 +161,10 @@
       0 0 28px -6px rgba(255, 196, 170, .3);
     color: var(--ink);
     font-family: var(--serif);
-    font-size: clamp(.94rem, 3.7vw, 1.04rem);
+    font-size: clamp(.84rem, 3.65vw, 1.04rem);
     font-style: italic;
     font-weight: 400;
-    line-height: 1.55;
+    line-height: 1.5;
     letter-spacing: .012em;
     text-align: left;
     cursor: pointer;
@@ -364,40 +365,47 @@
     if (!p) return;
     noteEl.textContent = NOTES[i];
     if (unfold) noteEl.classList.remove('show');
+    noteEl.style.transformOrigin = '50% 50%';
 
     const w = noteEl.offsetWidth;
     const h = noteEl.offsetHeight;
-    const gap = 36;
-    const mx = 12, mt = 14, mb = 14;
-    const cands = [
-      { x: p.x - w / 2, y: p.y - gap - h, ox: '50%', oy: '100%' },
-      { x: p.x - w / 2, y: p.y + gap,     ox: '50%', oy: '0%' },
-      { x: p.x + gap,     y: p.y - h / 2, ox: '0%',  oy: '50%' },
-      { x: p.x - gap - w, y: p.y - h / 2, ox: '100%', oy: '50%' }
-    ];
+    const HALF = 23;            // half of a star button
+    const PAD = 2;              // clear space kept around every other star
+    const M = 10;               // viewport margin
+    // Distance between a star button box and the note box (0 = touching).
+    const gapOf = (q, x, y, pad) => {
+      const dx = Math.max(x - (q.x + HALF + pad), 0, (q.x - HALF - pad) - (x + w));
+      const dy = Math.max(y - (q.y + HALF + pad), 0, (q.y - HALF - pad) - (y + h));
+      return Math.hypot(dx, dy);
+    };
 
-    let best = null, bestScore = Infinity;
-    cands.forEach((c, ci) => {
-      const x = Math.min(Math.max(c.x, mx), vw - mx - w);
-      const y = Math.min(Math.max(c.y, mt), vh - mb - h);
-      let score = ci * 0.6 + (Math.abs(x - c.x) + Math.abs(y - c.y)) * 0.4;
-      for (let j = 0; j < starPos.length; j++) {
-        if (j === i) continue;
-        const q = starPos[j];
-        const nx = Math.min(Math.max(q.x, x), x + w);
-        const ny = Math.min(Math.max(q.y, y), y + h);
-        const dist = Math.hypot(q.x - nx, q.y - ny);
-        if (dist < 28) score += (28 - dist) * 2.2;
+    // Find the note spot closest to this star that never covers another star.
+    let best = null;
+    for (let x = M; x <= vw - M - w; x += 2) {
+      for (let y = M; y <= vh - M - h; y += 2) {
+        let ok = true;
+        for (let j = 0; j < starPos.length; j++) {
+          if (j !== i && gapOf(starPos[j], x, y, PAD) === 0) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const g = gapOf(p, x, y, 0);
+        if (g < 3) continue;
+        const score = Math.abs(g - 12) + 0.1 * Math.hypot(x + w / 2 - p.x, y + h / 2 - p.y);
+        if (!best || score < best.score) best = { x, y, score };
       }
-      if (score < bestScore) {
-        bestScore = score;
-        best = { x, y, ox: c.ox, oy: c.oy };
-      }
-    });
+    }
+    if (!best) {
+      best = {
+        x: Math.min(Math.max(p.x - w / 2, M), vw - M - w),
+        y: Math.min(Math.max(p.y + 36, M), vh - M - h)
+      };
+    }
 
     noteEl.style.left = best.x.toFixed(1) + 'px';
     noteEl.style.top = best.y.toFixed(1) + 'px';
-    noteEl.style.transformOrigin = best.ox + ' ' + best.oy;
+    const ox = Math.min(Math.max(p.x - best.x, 0), w);
+    const oy = Math.min(Math.max(p.y - best.y, 0), h);
+    noteEl.style.transformOrigin = ox.toFixed(0) + 'px ' + oy.toFixed(0) + 'px';
 
     if (unfold) {
       noteEl.setAttribute('aria-hidden', 'false');
