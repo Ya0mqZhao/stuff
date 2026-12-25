@@ -190,6 +190,7 @@
 
     if (bouquetReady && cells.length) renderBouquetCanvases();
     if (ringReady && ringCells.length) renderRingCanvases();
+    if (manualT !== null) render(manualT);
   }
 
   function drawStars(t, overall) {
