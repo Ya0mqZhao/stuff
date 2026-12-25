@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>Will You Marry Me?</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    color: #fff;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .reel {
+    position: fixed;
+    left: 50%;
+    top: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100svh;
+    transform: translateX(-50%);
+    background: #000;
+    overflow: hidden;
+  }
+  /* On wide screens, keep the reel portrait and centered. */
+  @media (min-aspect-ratio: 4/5) {
+    .reel { width: min(100vw, 62vh); width: min(100vw, 62svh); }
+  }
+  #scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+  }
+  .proposal {
+    position: absolute;
+    left: 50%;
+    top: 15.5%;
+    margin: 0;
+    width: max-content;
+    max-width: 94%;
+    text-align: center;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    will-change: opacity, transform;
+  }
+  .proposal h1 {
+    margin: 0;
+    font-family: "Didot", "Bodoni 72", "Bodoni MT", "Playfair Display", "Cormorant Garamond", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-style: italic;
+    letter-spacing: 0.015em;
+    line-height: 1.15;
+    white-space: nowrap;
+    color: #fff7f0;
+    text-shadow: 0 0 10px rgba(255, 205, 214, 0.72), 0 0 28px rgba(255, 150, 178, 0.42), 0 0 64px rgba(196, 170, 255, 0.28);
+  }
+</style>
+</head>
+<body>
+<main class="reel" id="reel" aria-label="A marriage proposal">
+  <canvas id="scene" role="img" aria-label="A glowing diamond ring with a faceted brilliant-cut gemstone and a polished silver band, surrounded by glowing pink and peach ribbon roses on green stems, with drifting sparkles and a soft halo on a black background."></canvas>
+  <div class="proposal" id="proposal" aria-live="polite">
+    <h1>Will you marry me?</h1>
+  </div>
+</main>
+<script src="scene-01.js"></script>
+<script src="scene-02.js"></script>
+<script src="scene-03.js"></script>
+<script src="scene-04.js"></script>
+<script src="scene-05.js"></script>
+<script src="scene-06.js"></script>
+</body>
+</html>
