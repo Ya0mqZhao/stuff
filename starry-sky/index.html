@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02030a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="A little starry sky from Manqi to Calvin.">
+<title>a starry sky</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%2302030a'/%3E%3Cpath d='M12 3l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z' fill='%23ffe7c2'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --ink: #f9ecdb;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    overflow: hidden; overscroll-behavior: none;
+    background: #02030a;
+  }
+  body {
+    position: fixed; inset: 0;
+    font-family: var(--serif);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* ---------- Sky ---------- */
+  .sky {
+    position: fixed; left: 0; top: 0;
+    width: 100%; height: 100vh; height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 62% at 50% 26%, rgba(34, 46, 98, .34) 0%, rgba(14, 20, 46, .2) 44%, rgba(2, 3, 10, 0) 72%),
+      radial-gradient(90% 46% at 84% 90%, rgba(56, 28, 64, .2) 0%, rgba(2, 3, 10, 0) 70%),
+      #02030a;
+    isolation: isolate;
+  }
+  .stars-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .stars-bg i {
+    position: absolute; border-radius: 50%;
+    background: #e6ecff;
+    box-shadow: 0 0 4px rgba(200, 215, 255, .5);
+  }
+
+  /* ---------- Heart lines ---------- */
+  .lines {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    z-index: 2; pointer-events: none; overflow: visible;
+  }
+  .lines path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .lines .under { stroke: rgba(255, 174, 198, .16); stroke-width: 9; }
+  .lines .mid   { stroke: rgba(255, 198, 214, .30); stroke-width: 3.6; }
+  .lines .main  { stroke: rgba(255, 232, 238, .96); stroke-width: 1.3; }
+
+  .tip {
+    position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgba(255, 236, 232, .95) 28%, rgba(255, 190, 208, .5) 55%, rgba(255, 170, 195, 0) 72%);
+    box-shadow: 0 0 12px 2px rgba(255, 190, 210, .55);
+    opacity: 0; pointer-events: none; z-index: 3;
+    transition: opacity .5s ease;
+    will-change: transform, opacity;
+  }
+
+  /* ---------- Shooting star ---------- */
+  .shoot {
+    position: absolute; left: 0; top: 0; z-index: 1;
+    width: 130px; height: 1.5px; border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(210, 224, 255, .3) 45%, rgba(255, 250, 238, .95) 100%);
+    box-shadow: 0 0 6px rgba(210, 224, 255, .55);
+    opacity: 0; pointer-events: none;
+    transform-origin: 0 50%;
+    will-change: transform, opacity;
+  }
+
+  /* ---------- Stars ---------- */
+  .star {
+    position: absolute; width: 50px; height: 50px;
+    transform: translate(-50%, -50%);
+    padding: 0; margin: 0; border: 0; background: none;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    cursor: pointer; z-index: 5;
+    -webkit-appearance: none; appearance: none;
+    touch-action: manipulation;
+    outline: none;
+  }
+  .star:disabled { cursor: default; }
+  .star:focus-visible { outline: 2px solid rgba(255, 230, 190, .7); outline-offset: -6px; }
+
+  .star .glow {
+    position: absolute; left: 50%; top: 50%; width: 108px; height: 108px;
+    margin: -54px 0 0 -54px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 224, 198, .58) 0%, rgba(255, 182, 186, .26) 30%, rgba(255, 160, 180, .08) 52%, rgba(255, 160, 180, 0) 72%);
+    opacity: 0; transform: scale(.72);
+    transition: opacity 1.3s ease, transform 1.3s cubic-bezier(.2, .7, .25, 1);
+    pointer-events: none;
+  }
+  .star .twinkle {
+    position: absolute; left: 50%; top: 50%; width: 58px; height: 58px;
+    margin: -29px 0 0 -29px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 238, 205, .56) 0%, rgba(255, 216, 168, .22) 30%, rgba(255, 200, 150, .06) 52%, rgba(255, 200, 150, 0) 70%);
+    opacity: .9;
+    animation: twinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+  .star .core {
+    position: relative; width: 18px; height: 18px;
+    transform: rotate(var(--rot, 0deg)) scale(1);
+    transition: transform 1.1s cubic-bezier(.2, .7, .25, 1);
+    pointer-events: none;
+  }
+  .star .spark {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 50%, #fffdf6 0%, #ffeccb 46%, #ffd79b 100%);
+    clip-path: polygon(50% 0%, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0% 50%, 41% 41%);
+    filter: drop-shadow(0 0 5px rgba(255, 226, 176, .95));
+    opacity: .84;
+    animation: coreTwinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite;
+    pointer-events: none;
+  }
+  .star.lit .glow { opacity: 1; transform: scale(1); }
+  .star.lit .core { transform: rotate(var(--rot, 0deg)) scale(1.4); }
+  .star.lit .spark {
+    opacity: 1;
+    filter: drop-shadow(0 0 7px rgba(255, 234, 196, 1)) drop-shadow(0 0 15px rgba(255, 186, 176, .75));
+  }
+  .star.active .glow { opacity: 1; transform: scale(1.16); }
+  .star.active .core { transform: rotate(var(--rot, 0deg)) scale(1.56); }
+  .star:active .core { transform: rotate(var(--rot, 0deg)) scale(1.05); }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: .36; transform: scale(.84); }
+    50%      { opacity: 1;   transform: scale(1.1); }
+  }
+  @keyframes coreTwinkle {
+    0%, 100% { opacity: .74; }
+    50%      { opacity: 1; }
+  }
+
+  /* ---------- Note ---------- */
+  .note {
+    position: absolute; left: 0; top: 0; z-index: 9;
+    display: block; margin: 0;
+    max-width: min(250px, 70vw);
+    padding: 11px 15px 12px;
+    border: 1px solid rgba(255, 226, 200, .22);
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(24, 28, 58, .82), rgba(10, 12, 30, .86));
+    -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+    box-shadow:
+      0 0 0 1px rgba(255, 220, 190, .04),
+      0 12px 34px -12px rgba(0, 0, 0, .85),
+      0 0 28px -6px rgba(255, 196, 170, .3);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: clamp(.94rem, 3.7vw, 1.04rem);
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.55;
+    letter-spacing: .012em;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    touch-action: manipulation;
+    opacity: 0;
+    transform: scale(.84);
+    transform-origin: 50% 50%;
+    transition: opacity .42s ease, transform .62s cubic-bezier(.2, .75, .25, 1);
+    pointer-events: none;
+  }
+  .note.show { opacity: 1; transform: scale(1); pointer-events: auto; }
+  .note:focus-visible { outline: 2px solid rgba(255, 226, 196, .7); outline-offset: 3px; }
+
+  /* ---------- Final line ---------- */
+  .final {
+    position: absolute; left: 50%; top: 70%; z-index: 6;
+    margin: 0; width: max-content; max-width: 92vw;
+    transform: translate(-50%, -50%) translateY(10px);
+    font-family: var(--serif);
+    font-size: clamp(1.18rem, 5.2vw, 1.55rem);
+    font-style: italic;
+    letter-spacing: .045em;
+    text-align: center;
+    white-space: nowrap;
+    color: #ffe9d2;
+    text-shadow: 0 0 18px rgba(255, 205, 170, .55), 0 0 46px rgba(255, 170, 160, .3);
+    opacity: 0;
+    transition: opacity 2.6s ease, transform 2.8s cubic-bezier(.2, .7, .25, 1);
+    pointer-events: none;
+  }
+  .final.show { opacity: 1; transform: translate(-50%, -50%) translateY(0); }
+
+  /* ---------- Hint ---------- */
+  .hint {
+    position: absolute; left: 50%; z-index: 6;
+    bottom: calc(max(28px, env(safe-area-inset-bottom)) + 16px);
+    transform: translateX(-50%);
+    margin: 0;
+    font-family: var(--serif);
+    font-size: .84rem;
+    font-style: italic;
+    letter-spacing: .24em;
+    white-space: nowrap;
+    color: rgba(255, 236, 214, .56);
+    opacity: 1;
+    transition: opacity 1.2s ease;
+    pointer-events: none;
+  }
+  .hint.gone { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .star .twinkle, .star .spark { animation: none !important; }
+    .star .twinkle { opacity: .72; }
+    .star .spark { opacity: 1; }
+    .star .glow, .star .core { transition: none; }
+    .note { transition: opacity .3s ease; transform: none !important; }
+    .final { transition: opacity 1.4s ease; transform: translate(-50%, -50%) !important; }
+    .shoot { display: none; }
+    .hint { transition: opacity .8s ease; }
+  }
+</style>
+</head>
+<body>
+<main class="sky" id="sky" aria-label="A starry sky for Calvin">
+  <div class="stars-bg" id="bg" aria-hidden="true"></div>
+  <svg class="lines" id="lines" aria-hidden="true" focusable="false">
+    <path class="under"></path>
+    <path class="mid"></path>
+    <path class="main"></path>
+  </svg>
+  <div class="tip" id="tip" aria-hidden="true"></div>
+  <div class="shoot" id="shoot" aria-hidden="true"></div>
+  <div id="stars"></div>
+  <button class="note" id="note" type="button" aria-hidden="true"></button>
+  <p class="final" id="final" aria-live="polite">you are my favorite sky.</p>
+  <p class="hint" id="hint">tap a star</p>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const sky = document.getElementById('sky');
+  const bg = document.getElementById('bg');
+  const svg = document.getElementById('lines');
+  const tip = document.getElementById('tip');
+  const shoot = document.getElementById('shoot');
+  const starsEl = document.getElementById('stars');
+  const noteEl = document.getElementById('note');
+  const hint = document.getElementById('hint');
+  const finalEl = document.getElementById('final');
+  const linePaths = Array.from(svg.querySelectorAll('path'));
+  const heartMain = svg.querySelector('.main');
+  const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reduce = reduceQuery.matches;
+
+  const NOTES = [
+    "I like how you make a plain day feel worth telling you about.",
+    "You say my name like it's your favorite word. I notice.",
+    "Promise: I'll always save you the last bite. The crispy one.",
+    "You're the first person I tell when anything good happens.",
+    "I like that silence with you never feels awkward.",
+    "Promise: on grumpy days, I'll bring extra patience and snacks.",
+    "You laugh at my terrible jokes. I'm keeping you.",
+    "Your hugs feel like a safe place. Nothing gets past them.",
+    "Promise: I'll cheer the loudest for your smallest wins.",
+    "I like who I am around you. But mostly, I just like you."
+  ];
+
+  // Ten points spaced evenly along a heart curve, in drawing order.
+  const HEART = [
+    [0.00, 5.00], [6.67, 11.83], [15.18, 7.40], [13.61, -2.10], [6.20, -9.13],
+    [0.00, -17.00], [-6.23, -9.11], [-13.64, -2.07], [-15.16, 7.43], [-6.64, 11.83]
+  ];
+  const HEART_TOP = 11.93;      // top of the heart in curve units
+  const HEART_ASPECT = 28.93 / 32;
+  const ROT = [-14, 9, -6, 13, -10, 7, -12, 5, 11, -8];
+
+  const opened = new Set();
+  const starBtns = [];
+  let active = -1;
+  let heartStarted = false;
+  let locked = false;
+  let hintGone = false;
+  let progress = 0;
+  let pathLen = 1;
+  let starPos = [];
+  let vw = 0, vh = 0, heartBottom = 0;
+  let noteTimer = null, finaleTimer = null, shootTimer = null;
+  let shootStop = false;
+
+  /* ---------- Background dust ---------- */
+  function makeBg() {
+    const n = Math.max(46, Math.min(110, Math.round(window.innerWidth * window.innerHeight / 6200)));
+    let html = '';
+    for (let i = 0; i < n; i++) {
+      const x = (Math.random() * 100).toFixed(2);
+      const y = (Math.random() * 100).toFixed(2);
+      const r = Math.random();
+      const size = r > 0.86 ? 2.2 : r > 0.55 ? 1.5 : 1.1;
+      const op = (0.1 + Math.random() * 0.4).toFixed(2);
+      html += '<i style="left:' + x + '%;top:' + y + '%;width:' + size + 'px;height:' + size + 'px;opacity:' + op + '"></i>';
+    }
+    bg.innerHTML = html;
+  }
+
+  /* ---------- Stars ---------- */
+  NOTES.forEach((text, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'star';
+    b.setAttribute('aria-label', 'Star ' + (i + 1) + ' of 10');
+    b.setAttribute('aria-expanded', 'false');
+    b.style.setProperty('--dur', (3.4 + ((i * 0.37) % 2.2)).toFixed(2) + 's');
+    b.style.setProperty('--delay', (-((i * 0.83) % 3.4)).toFixed(2) + 's');
+    b.style.setProperty('--rot', ROT[i] + 'deg');
+    b.innerHTML = '<span class="glow"></span><span class="twinkle"></span><span class="core"><span class="spark"></span></span>';
+    b.addEventListener('click', () => onStar(i));
+    starsEl.appendChild(b);
+    starBtns.push(b);
+  });
+
+  /* ---------- Layout ---------- */
+  function layout() {
+    vw = sky.clientWidth;
+    vh = sky.clientHeight;
+    if (!vw || !vh) return;
+
+    const heartW = Math.min(vw * 0.84, 430, (vh * 0.56) / HEART_ASPECT);
+    const s = heartW / 32;
+    const heartH = heartW * HEART_ASPECT;
+    const cx = vw / 2;
+    let top = Math.max(vh * 0.165, 74);
+    if (top + heartH > vh * 0.72) top = Math.max(56, vh * 0.72 - heartH);
+    heartBottom = top + heartH;
+
+    starPos = HEART.map(([u, y]) => ({ x: cx + u * s, y: top + (HEART_TOP - y) * s }));
+    starBtns.forEach((b, i) => {
+      b.style.left = starPos[i].x.toFixed(1) + 'px';
+      b.style.top = starPos[i].y.toFixed(1) + 'px';
+    });
+
+    svg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+    const d = starPos.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ') + ' Z';
+    linePaths.forEach((p) => p.setAttribute('d', d));
+    pathLen = heartMain.getTotalLength() || 1;
+    applyProgress();
+
+    const finalY = Math.min(heartBottom + (vh - heartBottom) * 0.52, vh - 84);
+    finalEl.style.top = finalY.toFixed(1) + 'px';
+
+    if (active >= 0) placeNote(active, false);
+  }
+
+  /* ---------- Note placement ---------- */
+  function placeNote(i, unfold) {
+    const p = starPos[i];
+    if (!p) return;
+    noteEl.textContent = NOTES[i];
+    if (unfold) noteEl.classList.remove('show');
+
+    const w = noteEl.offsetWidth;
+    const h = noteEl.offsetHeight;
+    const gap = 36;
+    const mx = 12, mt = 14, mb = 14;
+    const cands = [
+      { x: p.x - w / 2, y: p.y - gap - h, ox: '50%', oy: '100%' },
+      { x: p.x - w / 2, y: p.y + gap,     ox: '50%', oy: '0%' },
+      { x: p.x + gap,     y: p.y - h / 2, ox: '0%',  oy: '50%' },
+      { x: p.x - gap - w, y: p.y - h / 2, ox: '100%', oy: '50%' }
+    ];
+
+    let best = null, bestScore = Infinity;
+    cands.forEach((c, ci) => {
+      const x = Math.min(Math.max(c.x, mx), vw - mx - w);
+      const y = Math.min(Math.max(c.y, mt), vh - mb - h);
+      let score = ci * 0.6 + (Math.abs(x - c.x) + Math.abs(y - c.y)) * 0.4;
+      for (let j = 0; j < starPos.length; j++) {
+        if (j === i) continue;
+        const q = starPos[j];
+        const nx = Math.min(Math.max(q.x, x), x + w);
+        const ny = Math.min(Math.max(q.y, y), y + h);
+        const dist = Math.hypot(q.x - nx, q.y - ny);
+        if (dist < 28) score += (28 - dist) * 2.2;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        best = { x, y, ox: c.ox, oy: c.oy };
+      }
+    });
+
+    noteEl.style.left = best.x.toFixed(1) + 'px';
+    noteEl.style.top = best.y.toFixed(1) + 'px';
+    noteEl.style.transformOrigin = best.ox + ' ' + best.oy;
+
+    if (unfold) {
+      noteEl.setAttribute('aria-hidden', 'false');
+      void noteEl.offsetWidth;
+      noteEl.classList.add('show');
+    }
+  }
+
+  function closeNote() {
+    clearTimeout(noteTimer);
+    noteEl.classList.remove('show');
+    noteEl.setAttribute('aria-hidden', 'true');
+    if (active >= 0) starBtns[active].classList.remove('active');
+    active = -1;
+  }
+
+  /* ---------- Taps ---------- */
+  function onStar(i) {
+    if (locked) return;
+    if (!hintGone) {
+      hintGone = true;
+      hint.classList.add('gone');
+    }
+
+    const isNew = !opened.has(i);
+    if (isNew) {
+      opened.add(i);
+      starBtns[i].classList.add('lit');
+      starBtns[i].setAttribute('aria-expanded', 'true');
+    }
+
+    if (active === i) {
+      closeNote();
+    } else {
+      clearTimeout(noteTimer);
+      if (active >= 0) starBtns[active].classList.remove('active');
+      active = i;
+      starBtns[i].classList.add('active');
+      noteEl.classList.remove('show');
+      noteEl.setAttribute('aria-hidden', 'true');
+      noteTimer = setTimeout(() => {
+        if (active === i && !locked) placeNote(i, true);
+      }, reduce ? 20 : 170);
+    }
+
+    if (isNew && opened.size === 10 && !heartStarted) {
+      heartStarted = true;
+      clearTimeout(finaleTimer);
+      finaleTimer = setTimeout(startFinale, 1500);
+    }
+  }
+
+  noteEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeNote();
+  });
+  sky.addEventListener('click', (e) => {
+    if (e.target === sky || e.target === svg) closeNote();
+  });
+
+  /* ---------- Heart drawing ---------- */
+  function applyProgress() {
+    const L = pathLen || 1;
+    const off = L * (1 - progress);
+    linePaths.forEach((p) => {
+      p.style.strokeDasharray = L + ' ' + L;
+      p.style.strokeDashoffset = off.toFixed(2);
+    });
+    if (!reduce && progress > 0.0005 && progress < 0.9995) {
+      const pt = heartMain.getPointAtLength(L * progress);
+      tip.style.opacity = '1';
+      tip.style.transform = 'translate(' + pt.x.toFixed(1) + 'px, ' + pt.y.toFixed(1) + 'px)';
+    } else {
+      tip.style.opacity = '0';
+    }
+  }
+
+  function startFinale() {
+    if (locked) return;
+    locked = true;
+    clearTimeout(finaleTimer);
+    closeNote();
+    starBtns.forEach((b) => {
+      b.disabled = true;
+      b.classList.remove('active');
+    });
+    hint.classList.add('gone');
+    shootStop = true;
+    clearTimeout(shootTimer);
+    shoot.style.opacity = '0';
+
+    progress = 0;
+    applyProgress();
+
+    if (reduce) {
+      linePaths.forEach((p) => {
+        p.style.transition = 'opacity 1.6s ease';
+        p.style.opacity = '0';
+      });
+      progress = 1;
+      applyProgress();
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          linePaths.forEach((p) => { p.style.opacity = ''; });
+        });
+      });
+      setTimeout(showFinal, 2500);
+      return;
+    }
+
+    const dur = 9000;
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur);
+      progress = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      applyProgress();
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        progress = 1;
+        applyProgress();
+        setTimeout(showFinal, 900);
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function showFinal() {
+    finalEl.classList.add('show');
+  }
+
+  /* ---------- Shooting star ---------- */
+  function scheduleShoot(delay) {
+    clearTimeout(shootTimer);
+    if (reduce || shootStop) return;
+    shootTimer = setTimeout(fireShoot, delay);
+  }
+
+  function fireShoot() {
+    if (reduce || shootStop || document.hidden) {
+      scheduleShoot(4000);
+      return;
+    }
+    const len = 110 + Math.random() * 60;
+    const ang = (26 + Math.random() * 10) * Math.PI / 180;
+    const sx = vw * (0.56 + Math.random() * 0.4);
+    const sy = vh * (0.04 + Math.random() * 0.15);
+    const dx = -Math.cos(ang) * len * 2;
+    const dy = Math.sin(ang) * len * 2;
+    const deg = Math.atan2(dy, dx) * 180 / Math.PI;
+    const tail = ' rotate(' + deg.toFixed(1) + 'deg) translate(-100%, -50%)';
+    const anim = shoot.animate([
+      { transform: 'translate(' + sx.toFixed(0) + 'px,' + sy.toFixed(0) + 'px)' + tail, opacity: 0 },
+      { opacity: 0.9, offset: 0.18 },
+      { opacity: 0.72, offset: 0.7 },
+      { transform: 'translate(' + (sx + dx).toFixed(0) + 'px,' + (sy + dy).toFixed(0) + 'px)' + tail, opacity: 0 }
+    ], { duration: 1050 + Math.random() * 300, easing: 'linear' });
+    anim.onfinish = () => {
+      shoot.style.opacity = '0';
+      scheduleShoot(6500 + Math.random() * 8000);
+    };
+  }
+
+  /* ---------- Boot ---------- */
+  makeBg();
+  layout();
+  scheduleShoot(2800);
+
+  let resizeRaf = 0;
+  const onResize = () => {
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(layout);
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+
+  if (reduceQuery.addEventListener) {
+    reduceQuery.addEventListener('change', (e) => {
+      reduce = e.matches;
+      if (reduce) {
+        clearTimeout(shootTimer);
+        shoot.style.opacity = '0';
+      } else if (!shootStop) {
+        scheduleShoot(3500);
+      }
+      applyProgress();
+    });
+  }
+})();
+</script>
+</body>
+</html>
