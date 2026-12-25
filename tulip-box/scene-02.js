@@ -148,18 +148,21 @@
     var dim = 1 - 0.86 * pLetter;
     var lid = easeOut(smooth(0.02, 0.78, pOpen));
     var lift = lid * 96, rot = -0.24 * lid, shift = -40 * lid;
+    // the lid and the body fade away together, so the whole box goes
     var lidA = 1 - smooth(0.40, 0.80, pOpen);
+    var bodyA = lidA;
 
     // body grows a little taller as the lid leaves, so the bouquet comes out of a full box
     var stretch = 1 + 0.28 * smooth(0.2, 0.8, pOpen);
+    if (bodyA > 0.004) {
+      ctx.save();
+      ctx.globalAlpha = dim * bodyA;
+      ctx.translate(0, r.y + r.h);
+      ctx.scale(1, stretch);
+      ctx.drawImage(bBodyCv, r.x, -r.h, r.w, r.h);
+      ctx.restore();
+    }
     ctx.save();
-    ctx.globalAlpha = dim;
-    ctx.translate(0, r.y + r.h);
-    ctx.scale(1, stretch);
-    ctx.drawImage(bBodyCv, r.x, -r.h, r.w, r.h);
-    ctx.restore();
-    ctx.save();
-    ctx.globalAlpha = dim;
     if (lidA > 0.004) {
       var pivX = r.cx, pivY = r.y + r.h * B_CUT;
       ctx.globalAlpha = dim * lidA;
