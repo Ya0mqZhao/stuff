@@ -131,8 +131,14 @@
     M.H = h / w * VW;
     layout();
 
+    // Scale the proposal text to fit the screen width, whatever serif font is used.
     var fs = clamp(w * 0.086, 24, 56);
     proposalEl.style.fontSize = fs.toFixed(2) + 'px';
+    var tw = proposalEl.getBoundingClientRect().width;
+    if (tw > w * 0.90) {
+      fs = Math.max(18, fs * (w * 0.90) / tw);
+      proposalEl.style.fontSize = fs.toFixed(2) + 'px';
+    }
     proposalEl.style.top = (h * 0.155).toFixed(1) + 'px';
 
     // Resizing the backing store clears it, so repaint a paused preview.
