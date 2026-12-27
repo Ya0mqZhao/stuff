@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03040b">
+<meta name="color-scheme" content="dark">
+<title>2027 — a letter for you</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  html { background: #03040b; }
+  body {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #03040b;
+    color: #ffe9dc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #sky {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    background: #03040b;
+  }
+
+  /* the year, glowing in the sky */
+  .year {
+    position: fixed;
+    top: 9.5vh;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    text-align: center;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-weight: 400;
+    font-size: clamp(62px, 23vw, 168px);
+    line-height: 1;
+    letter-spacing: 0.12em;
+    padding-left: 0.12em;
+    color: #ffe3d2;
+    opacity: calc(0.06 + 0.52 * var(--lit, 0));
+    text-shadow: 0 0 22px rgba(255, 172, 130, 0.5), 0 0 70px rgba(255, 120, 152, 0.35);
+    pointer-events: none;
+  }
+
+  /* envelope */
+  .envelope-wrap {
+    position: fixed;
+    left: 50%;
+    bottom: max(42px, calc(env(safe-area-inset-bottom) + 28px));
+    width: min(300px, 76vw);
+    z-index: 4;
+    text-align: center;
+    transform: translateX(-170%) rotate(-12deg);
+    transition: transform 1.15s cubic-bezier(0.16, 0.9, 0.26, 1);
+    will-change: transform;
+    pointer-events: none;
+  }
+  .envelope-wrap.in {
+    transform: translateX(-50%) rotate(-2deg);
+    pointer-events: auto;
+  }
+  .envelope-wrap.opening {
+    transform: translateX(-50%) translateY(16vh) scale(0.72) rotate(0deg);
+    opacity: 0;
+    transition: transform 0.55s cubic-bezier(0.55, 0, 0.9, 0.4), opacity 0.45s ease 0.08s;
+    pointer-events: none;
+  }
+  .hint {
+    margin: 0 0 14px;
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    color: rgba(255, 228, 210, 0.85);
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .envelope-wrap.in .hint {
+    opacity: 1;
+    transform: none;
+    transition-delay: 1s;
+  }
+  .envelope-wrap.opening .hint {
+    opacity: 0;
+    transform: none;
+    transition-delay: 0s;
+    transition-duration: 0.25s;
+  }
+
+  .envelope {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 300 / 190;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    background: linear-gradient(160deg, #fbe9d2 0%, #f1d5b4 55%, #e6c39d 100%);
+    box-shadow:
+      0 28px 60px -14px rgba(0, 0, 0, 0.75),
+      0 0 0 1px rgba(255, 222, 192, 0.28),
+      0 0 70px -12px rgba(255, 138, 120, 0.45);
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+  }
+  .envelope:focus-visible {
+    outline: 2px solid rgba(255, 206, 186, 0.9);
+    outline-offset: 5px;
+  }
+  .envelope-wrap.in:not(.opening) .envelope {
+    animation: bob 3.4s ease-in-out 1.5s infinite;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  .env-flap {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 66%;
+    z-index: 2;
+    background: linear-gradient(180deg, #f8e4c9 0%, #eed2b0 100%);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    filter: drop-shadow(0 2px 2px rgba(120, 70, 40, 0.3));
+  }
+  .env-front {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: linear-gradient(180deg, #f7e1c4 0%, #ecd0ac 100%);
+    clip-path: polygon(0 100%, 0 46%, 50% 66%, 100% 46%, 100% 100%);
+    filter: drop-shadow(0 -1px 1px rgba(140, 90, 60, 0.28));
+  }
+  .env-front::before,
+  .env-front::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 42%;
+    background: linear-gradient(180deg, rgba(190, 130, 90, 0.14), rgba(190, 130, 90, 0));
+  }
+  .env-front::before { left: 0; clip-path: polygon(0 46%, 0 100%, 100% 100%); }
+  .env-front::after { right: 0; clip-path: polygon(100% 46%, 100% 100%, 0 100%); }
+
+  .env-seal {
+    position: absolute;
+    left: 50%;
+    top: 63%;
+    z-index: 5;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%;
+    background: radial-gradient(circle at 34% 28%, #ff9fa6 0%, #d2415c 58%, #8c1c36 100%);
+    border: 2px solid rgba(255, 204, 194, 0.4);
+    box-shadow: 0 6px 14px rgba(90, 20, 30, 0.45), inset 0 2px 4px rgba(255, 200, 190, 0.35);
+    color: #ffe9dc;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-size: 22px;
+    line-height: 1;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .env-stamp {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    z-index: 6;
+    width: 46px;
+    height: 54px;
+    border-radius: 4px;
+    border: 1px dashed rgba(190, 74, 102, 0.65);
+    background: linear-gradient(160deg, #fff7ec, #f9ead6);
+    box-shadow: 0 2px 6px rgba(120, 70, 40, 0.25);
+    color: #b83a58;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(4deg);
+  }
+
+  /* open letter */
+  .letter-scene {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .letter-scene.open {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .letter-shade {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120% 90% at 50% 28%, rgba(22, 12, 30, 0.66) 0%, rgba(3, 4, 10, 0.9) 100%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .letter-scene.open .letter-shade { opacity: 1; }
+
+  .letter {
+    position: relative;
+    width: min(560px, 100%);
+    max-height: min(86dvh, 860px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px 16px 18px 18px;
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 60%),
+      linear-gradient(175deg, #fff8ec 0%, #fbeedd 45%, #f5e2cb 100%);
+    color: #3a2820;
+    box-shadow:
+      0 44px 90px -20px rgba(0, 0, 0, 0.85),
+      0 0 0 1px rgba(255, 226, 196, 0.4),
+      0 0 90px -22px rgba(255, 160, 120, 0.45);
+    transform: translateY(34px) scale(0.92) rotate(-1.2deg);
+    opacity: 0;
+    transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
+  }
+  .letter::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 5px;
+    background: linear-gradient(90deg, #ff8fae 0%, #ffd0a6 50%, #ff8fae 100%);
+    z-index: 2;
+  }
+  .letter-scene.open .letter {
+    transform: none;
+    opacity: 1;
+  }
+
+  .letter-top {
+    flex: none;
+    padding: 22px 24px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    text-align: center;
+    border-bottom: 1px solid rgba(150, 95, 70, 0.16);
+  }
+  .letter-year {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.3em;
+    padding-left: 0.3em;
+    color: #b83a58;
+  }
+  .letter-kicker {
+    font-size: 10.5px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #9a6a5a;
+  }
+
+  .letter-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px 24px 8px;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-size: 16.5px;
+    line-height: 1.72;
+    text-align: left;
+    user-select: text;
+    -webkit-user-select: text;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(184, 58, 88, 0.4) transparent;
+  }
+  .letter-scroll:focus { outline: none; }
+  .letter-scroll::-webkit-scrollbar { width: 4px; }
+  .letter-scroll::-webkit-scrollbar-thumb { background: rgba(184, 58, 88, 0.35); border-radius: 4px; }
+  .letter-scroll p { margin: 0 0 1.05em; }
+  .letter-scroll .sign {
+    margin: 22px 0 6px;
+    padding-right: 4px;
+    text-align: right;
+    font-style: italic;
+    font-size: 18px;
+    color: #8f2f4b;
+  }
+  .letter-end {
+    text-align: center;
+    color: #d2415c;
+    font-size: 14px;
+    padding-bottom: 6px;
+  }
+
+  .letter-close {
+    flex: none;
+    align-self: center;
+    margin: 10px auto 16px;
+    padding: 11px 24px;
+    border-radius: 999px;
+    border: 1px solid rgba(184, 58, 88, 0.35);
+    background: rgba(255, 255, 255, 0.55);
+    color: #8f2f4b;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .letter-close:active { transform: scale(0.97); }
+  .letter-close:focus-visible { outline: 2px solid rgba(184, 58, 88, 0.6); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .envelope-wrap.in:not(.opening) .envelope { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="year" id="year" aria-hidden="true">2027</div>
+
+<div class="envelope-wrap" id="envWrap">
+  <p class="hint" id="hint">a letter for you · tap to open</p>
+  <button class="envelope" id="envelope" type="button" aria-label="Open the letter">
+    <span class="env-flap" aria-hidden="true"></span>
+    <span class="env-front" aria-hidden="true"></span>
+    <span class="env-seal" aria-hidden="true">M</span>
+    <span class="env-stamp" aria-hidden="true">2027</span>
+  </button>
+</div>
+
+<div class="letter-scene" id="letterScene" aria-hidden="true">
+  <div class="letter-shade" id="letterShade"></div>
+  <article class="letter" role="dialog" aria-modal="true" aria-label="A letter for you">
+    <header class="letter-top">
+      <span class="letter-year">2027</span>
+      <span class="letter-kicker">a letter for you</span>
+    </header>
+    <div class="letter-scroll" id="letterScroll" tabindex="0">
+      <p>It’s the last week of 2026, and I just wanted to say, thank you so much for always being by my side and supporting me. I know I’ve not been the best version of myself, but every time I turn around, you were always there for me.</p>
+
+      <p>This year has been quite a journey, with its fair share of ups and downs, unexpected turns, and moments when I didn’t quite know what I was doing. There were days when things felt overwhelming, days when I questioned myself, and days when I simply needed someone to listen. And somehow, through all of that, you were there.</p>
+
+      <p>I don’t think I say it enough, but I genuinely appreciate every little thing you’ve done for me. Whether it was listening to my endless rambling, putting up with my occasional chaos, encouraging me when I doubted myself, or simply being there when I needed someone, it all meant more than you probably realize.</p>
+
+      <p>Looking back, I realize that life isn’t always about having everything figured out. Sometimes, it’s about the people who make the journey a little less difficult and a little more meaningful. I’m grateful that I got to have you as part of my 2026.</p>
+
+      <p>I know I still have a lot to learn, a lot to improve, and plenty of things I want to accomplish. I can’t promise that I’ll have everything together in the coming year, but I can promise that I’ll keep trying to become a better version of myself.</p>
+
+      <p>As 2026 comes to an end, I hope you know that your presence has made a difference in my year. Thank you for being patient with me, believing in me, and staying through both the good and the not-so-good moments.<br>
+      Here’s to another year of learning, growing, making memories, chasing dreams, and figuring life out one step at a time.<br>
+      And above all, I hope 2027 treats you kindly. You deserve just as much happiness, support, and kindness as you’ve given to the people around you.<br>
+      Thank you for being part of my year. And I love you</p>
+
+      <p class="sign">— Manqi</p>
+      <div class="letter-end" aria-hidden="true">✦</div>
+    </div>
+    <button class="letter-close" id="letterClose" type="button">close the letter</button>
+  </article>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('sky');
+  var ctx = canvas.getContext('2d');
+  var root = document.documentElement;
+
+  var W = 0, H = 0, dpr = 1, baseY = 0;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mix(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
+  function rgb(c) { return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; }
+  function rgba(c, a) { return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a + ')'; }
+
+  /* sky colours: night -> fully lit */
+  var NIGHT_TOP = [3, 4, 11], NIGHT_MID = [6, 7, 16], NIGHT_LOW = [10, 8, 18], NIGHT_BOT = [15, 9, 14];
+  var LIT_TOP = [9, 15, 44], LIT_MID = [30, 34, 82], LIT_LOW = [92, 56, 88], LIT_BOT = [150, 82, 74];
+  var WIN_COLORS = [[255, 212, 138], [255, 182, 104], [255, 232, 196]];
+  var FIRE_PALETTE = [[255, 122, 184], [255, 210, 122], [255, 93, 126], [255, 241, 214], [154, 216, 255], [255, 164, 92], [217, 162, 255]];
+
+  /* scene data */
+  var buildings = [];
+  var back = [];
+  var stars = [];
+  var particles = [];
+  var rockets = [];
+  var flashes = [];
+
+  /* timeline state */
+  var time = 0;
+  var lit = 0;          /* target light level, grows with each burst */
+  var litSmooth = 0;    /* eased light level, used for drawing */
+  var BURSTS = 10;
+  var launched = 0;
+  var burstCount = 0;
+  var nextLaunch = 1.35;
+  var bonusOn = false;
+  var nextBonus = 0;
+  var envelopeAt = -1;
+  var envelopeDone = false;
+  var letterOpen = false;
+
+  function buildStars() {
+    stars = [];
+    var r = mulberry32(77);
+    var n = clamp(Math.round(W * H / 5200), 60, 220);
+    for (var i = 0; i < n; i++) {
+      stars.push({
+        x: r() * W,
+        y: r() * H * 0.62,
+        s: 0.5 + r() * 1.1,
+        a: 0.25 + r() * 0.65,
+        ph: r() * 6.283,
+        sp: 0.4 + r() * 1.4
+      });
+    }
+  }
+
+  function buildCity() {
+    buildings = [];
+    back = [];
+    baseY = Math.round(H * 0.955);
+    var r = mulberry32(2712);
+
+    /* far layer */
+    var bx = -12;
+    while (bx < W + 12) {
+      var bbw = 38 + r() * 54;
+      var bu = clamp((bx + bbw / 2) / W, 0, 1);
+      var bbh = (70 + r() * 190) * (0.55 + 0.45 * Math.sin(bu * Math.PI));
+      var bb = {
+        x: bx, w: bbw,
+        y: baseY - bbh - 6,
+        wins: []
+      };
+      for (var i = 0; i < 7; i++) {
+        if (r() < 0.62) {
+          bb.wins.push({
+            x: bb.x + 6 + r() * Math.max(1, bbw - 12),
+            y: bb.y + 8 + r() * Math.max(1, bbh - 16),
+            th: 0.25 + r() * 0.65,
+            a: 0.3 + r() * 0.45
+          });
+        }
+      }
+      back.push(bb);
+      bx += bbw + 4 + r() * 12;
+    }
+
+    /* near skyline */
+    var x = -8;
+    while (x < W + 10) {
+      var bw = 28 + r() * 30;
+      if (x + bw > W + 6) bw = W + 6 - x;
+      if (bw < 8) break;
+      var u = clamp((x + bw / 2) / W, 0, 1);
+      var profile = 0.55 + 0.45 * Math.sin(u * Math.PI);
+      var tall = r();
+      var bh = (44 + tall * tall * 150 + r() * 36) * profile;
+      if (tall > 0.86) bh += 24 + r() * 34;
+      bh = Math.min(bh, H * 0.55);
+      var b = {
+        x: x, w: bw,
+        top: baseY - bh,
+        h: bh,
+        seed: r() * 1000,
+        spire: (tall > 0.93 || (bh > 170 && r() > 0.5)),
+        windows: []
+      };
+
+      var padX = 6, padTop = 12, padBottom = 8;
+      var cols = Math.max(1, Math.floor((bw - padX * 2 + 3) / 9));
+      var rows = Math.max(1, Math.floor((bh - padTop - padBottom + 4) / 13));
+      var cw = 4.2, ch = 6.4;
+      var gapX = cols > 1 ? (bw - padX * 2 - cols * cw) / (cols - 1) : 0;
+      var gapY = rows > 1 ? (bh - padTop - padBottom - rows * ch) / (rows - 1) : 0;
+      for (var c = 0; c < cols; c++) {
+        for (var rr = 0; rr < rows; rr++) {
+          if (r() > 0.84) continue;
+          b.windows.push({
+            x: b.x + padX + c * (cw + gapX),
+            y: b.top + padTop + rr * (ch + gapY),
+            th: r() * 0.88,
+            a: 0.5 + r() * 0.5,
+            col: r() < 0.62 ? 0 : (r() < 0.45 ? 1 : 2),
+            ph: r() * 6.283,
+            sp: 0.5 + r() * 1.5
+          });
+        }
+      }
+
+      buildings.push(b);
+      x += bw + (r() < 0.45 ? 0 : r() * 3);
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildCity();
+    buildStars();
+  }
+
+  /* ---------- fireworks ---------- */
+
+  function pickType() {
+    var x = Math.random();
+    if (x < 0.42) return 'peony';
+    if (x < 0.68) return 'ring';
+    if (x < 0.86) return 'willow';
+    return 'peony';
+  }
+
+  function launchRocket(opts) {
+    opts = opts || {};
+    /* all rockets rise from the left side of the skyline:
+       the same side the letter slides in from */
+    var x = W * (0.1 + Math.random() * 0.32);
+    var fromY = baseY - 8 - Math.random() * 46;
+    var rocket = {
+      sx: x, sy: fromY, x: x, y: fromY,
+      tx: x + (Math.random() - 0.5) * W * 0.16,
+      ty: H * (0.13 + Math.random() * 0.28),
+      t: 0,
+      dur: 0.95 + Math.random() * 0.3,
+      col: FIRE_PALETTE[(Math.random() * FIRE_PALETTE.length) | 0],
+      type: opts.type || pickType(),
+      big: !!opts.big,
+      tr: 0
+    };
+    rockets.push(rocket);
+  }
+
+  function explode(x, y, col, type, big) {
+    var n = big ? 112 : 64;
+    var speedScale = 0.8 + 0.35 * Math.min(W, H) / 390;
+    var lifeBase = type === 'willow' ? 2.0 : 1.35 + Math.random() * 0.3;
+    var v0 = (type === 'ring' ? 4.7 : 4.2) * (big ? 1.28 : 1) * speedScale;
+    var i, ang, sp, pcol;
+
+    for (i = 0; i < n; i++) {
+      if (type === 'ring') {
+        ang = (i / n) * Math.PI * 2 + Math.random() * 0.03;
+        sp = v0 * (0.94 + Math.random() * 0.12);
+      } else {
+        ang = Math.random() * Math.PI * 2;
+        sp = v0 * (0.45 + 0.55 * Math.sqrt(Math.random()));
+      }
+      pcol = col;
+      if (type === 'willow' && Math.random() < 0.72) pcol = [255, 214, 140];
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        life: 0,
+        max: lifeBase * (0.75 + Math.random() * 0.45),
+        col: pcol,
+        size: (big ? 1.9 : 1.45) + Math.random() * 1.1,
+        drag: type === 'willow' ? 0.975 : 0.966,
+        grav: type === 'willow' ? 0.055 : 0.028 + Math.random() * 0.014,
+        tw: Math.random() * 6.283
+      });
+    }
+
+    flashes.push({
+      x: x, y: y,
+      life: 0, max: 0.55,
+      col: col,
+      r: (big ? 155 : 112) * speedScale
+    });
+
+    /* each burst lights the city a little more */
+    if (burstCount < BURSTS) {
+      burstCount++;
+      lit = Math.min(1, lit + 1.02 / BURSTS);
+      if (lit >= 1) envelopeAt = time + 1.15;
+    }
+  }
+
+  function update(dt) {
+    time += dt;
+    var k = dt * 60;
+
+    /* launch schedule */
+    if (launched < BURSTS && time >= nextLaunch) {
+      var finale = launched === BURSTS - 1;
+      launchRocket({ big: finale, type: finale ? 'peony' : undefined });
+      launched++;
+      nextLaunch = time + 1.28 + Math.random() * 0.34;
+    }
+    if (lit >= 1 && !bonusOn) {
+      bonusOn = true;
+      nextBonus = time + 1.9;
+    }
+    if (bonusOn && time >= nextBonus) {
+      launchRocket({ big: Math.random() < 0.28 });
+      nextBonus = time + 2.0 + Math.random() * 1.7;
+    }
+
+    /* envelope arrives once the city is fully lit */
+    if (envelopeAt > 0 && !envelopeDone && time >= envelopeAt) {
+      envelopeDone = true;
+      envWrap.classList.add('in');
+    }
+
+    /* rockets */
+    for (var i = rockets.length - 1; i >= 0; i--) {
+      var rk = rockets[i];
+      rk.t += dt;
+      var p = clamp(rk.t / rk.dur, 0, 1);
+      rk.x = rk.sx + (rk.tx - rk.sx) * (1 - Math.pow(1 - p, 1.6));
+      rk.y = rk.sy + (rk.ty - rk.sy) * (1 - Math.pow(1 - p, 2.2));
+      rk.tr += dt;
+      if (rk.tr > 0.016) {
+        rk.tr = 0;
+        particles.push({
+          x: rk.x + (Math.random() - 0.5) * 2,
+          y: rk.y + Math.random() * 4,
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: 0.5 + Math.random() * 0.9,
+          life: 0,
+          max: 0.28 + Math.random() * 0.22,
+          col: [255, 224, 180],
+          size: 0.9 + Math.random() * 0.7,
+          drag: 0.94,
+          grav: 0.02,
+          tw: Math.random() * 6.283
+        });
+      }
+      if (p >= 1) {
+        rockets.splice(i, 1);
+        explode(rk.tx, rk.ty, rk.col, rk.type, rk.big);
+      }
+    }
+
+    /* sparks */
+    for (var j = particles.length - 1; j >= 0; j--) {
+      var q = particles[j];
+      q.life += dt;
+      if (q.life >= q.max) { particles.splice(j, 1); continue; }
+      var d = Math.pow(q.drag, k);
+      q.vx *= d;
+      q.vy = q.vy * d + q.grav * k;
+      q.x += q.vx * k;
+      q.y += q.vy * k;
+    }
+
+    /* flashes */
+    for (var f = flashes.length - 1; f >= 0; f--) {
+      flashes[f].life += dt;
+      if (flashes[f].life >= flashes[f].max) flashes.splice(f, 1);
+    }
+
+    /* smooth light */
+    litSmooth += (lit - litSmooth) * (1 - Math.exp(-dt * 2.4));
+    if (Math.abs(lit - litSmooth) < 0.0005) litSmooth = lit;
+    root.style.setProperty('--lit', litSmooth.toFixed(3));
+  }
+
+  /* ---------- drawing ---------- */
+
+  function drawSky(tt) {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, rgb(mix(NIGHT_TOP, LIT_TOP, tt)));
+    g.addColorStop(0.45, rgb(mix(NIGHT_MID, LIT_MID, tt)));
+    g.addColorStop(0.74, rgb(mix(NIGHT_LOW, LIT_LOW, tt)));
+    g.addColorStop(1, rgb(mix(NIGHT_BOT, LIT_BOT, tt)));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var a = s.a * (0.55 + 0.45 * Math.sin(time * s.sp + s.ph)) * (1 - 0.55 * tt);
+      if (a <= 0.01) continue;
+      ctx.fillStyle = 'rgba(226,232,255,' + a.toFixed(3) + ')';
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    }
+
+    if (tt > 0.01) {
+      var rg = ctx.createRadialGradient(W * 0.42, baseY, 10, W * 0.42, baseY, Math.max(W, H) * 0.66);
+      rg.addColorStop(0, 'rgba(255,176,120,' + (0.34 * tt).toFixed(3) + ')');
+      rg.addColorStop(0.45, 'rgba(255,120,112,' + (0.15 * tt).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(60,20,60,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function drawBack(tt) {
+    var fill = rgb(mix([5, 6, 15], [16, 17, 40], tt));
+    for (var i = 0; i < back.length; i++) {
+      var b = back[i];
+      ctx.fillStyle = fill;
+      ctx.fillRect(b.x, b.y, b.w, H - b.y);
+      for (var j = 0; j < b.wins.length; j++) {
+        var w = b.wins[j];
+        var on = clamp((tt - w.th) / 0.12, 0, 1);
+        if (on <= 0) continue;
+        ctx.fillStyle = 'rgba(255,214,150,' + (on * w.a * 0.8).toFixed(3) + ')';
+        ctx.fillRect(w.x, w.y, 2.4, 3.2);
+      }
+    }
+  }
+
+  function drawGroundGlow(tt) {
+    if (tt <= 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < buildings.length; i += 2) {
+      var b = buildings[i];
+      var cx = b.x + b.w / 2;
+      var rad = Math.max(90, b.w * 2.4);
+      var g = ctx.createRadialGradient(cx, baseY - 6, 2, cx, baseY - 6, rad);
+      g.addColorStop(0, 'rgba(255,170,110,' + (0.17 * tt).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,140,100,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rad, baseY - 6 - rad, rad * 2, rad * 2);
+    }
+    ctx.restore();
+  }
+
+  function drawFlashes() {
+    for (var i = 0; i < flashes.length; i++) {
+      var fl = flashes[i];
+      var p = fl.life / fl.max;
+      var a = (1 - p) * (1 - p) * 0.38;
+      var g = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.r * (0.55 + 0.55 * p));
+      g.addColorStop(0, rgba(fl.col, a.toFixed(3)));
+      g.addColorStop(0.35, rgba(fl.col, (a * 0.45).toFixed(3)));
+      g.addColorStop(1, rgba(fl.col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(fl.x - fl.r * 1.3, fl.y - fl.r * 1.3, fl.r * 2.6, fl.r * 2.6);
+    }
+  }
+
+  function drawParticles() {
+    ctx.lineCap = 'round';
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var f = p.life / p.max;
+      var fade = 1 - f;
+      var alpha = Math.pow(fade, 1.25) * (0.78 + 0.22 * Math.sin(f * 22 + p.tw));
+      if (alpha <= 0.012) continue;
+      var tx = p.x - p.vx * 2.4;
+      var ty = p.y - p.vy * 2.4;
+      ctx.strokeStyle = rgba(p.col, (alpha * 0.9).toFixed(3));
+      ctx.lineWidth = p.size * (0.55 + 0.6 * fade);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      if (fade > 0.45) {
+        ctx.fillStyle = 'rgba(255,250,238,' + (alpha * 0.5).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.5, 0, 6.283);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawRockets() {
+    ctx.lineCap = 'round';
+    for (var i = 0; i < rockets.length; i++) {
+      var rk = rockets[i];
+      var tailY = rk.y + 24;
+      var g = ctx.createLinearGradient(rk.x, rk.y, rk.x, tailY);
+      g.addColorStop(0, 'rgba(255,240,210,0.9)');
+      g.addColorStop(0.4, 'rgba(255,196,140,0.45)');
+      g.addColorStop(1, 'rgba(255,160,120,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(rk.x, rk.y);
+      ctx.lineTo(rk.x - rk.x * 0.004, tailY);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,248,232,0.95)';
+      ctx.beginPath();
+      ctx.arc(rk.x, rk.y, 2, 0, 6.283);
+      ctx.fill();
+    }
+  }
+
+  function drawCity(tt) {
+    var fill = rgb(mix([8, 9, 20], [30, 27, 56], tt));
+    var roofCol = 'rgba(255,200,160,' + (0.1 * tt).toFixed(3) + ')';
+    var windowFloor = 0;
+
+    for (var i = 0; i < buildings.length; i++) {
+      var b = buildings[i];
+
+      /* spire + beacon */
+      if (b.spire) {
+        var sx = b.x + b.w / 2;
+        var sh = 16 + (b.seed % 18);
+        ctx.strokeStyle = rgb(mix([10, 11, 24], [38, 34, 68], tt));
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(sx, b.top);
+        ctx.lineTo(sx, b.top - sh);
+        ctx.stroke();
+        var blink = 0.5 + 0.5 * Math.sin(time * 2.2 + b.seed);
+        var ba = (0.25 + 0.75 * blink) * (0.25 + 0.75 * tt);
+        ctx.fillStyle = 'rgba(255,96,110,' + ba.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, b.top - sh, 1.8, 0, 6.283);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = fill;
+      ctx.fillRect(b.x, b.top, b.w, H - b.top);
+      ctx.fillStyle = roofCol;
+      ctx.fillRect(b.x, b.top, b.w, 1.2);
+
+      for (var j = 0; j < b.windows.length; j++) {
+        var w = b.windows[j];
+        var on = clamp((tt - w.th) / 0.1, 0, 1);
+        if (on <= 0) {
+          ctx.fillStyle = 'rgba(255,235,210,' + (0.03 + 0.05 * tt).toFixed(3) + ')';
+          ctx.fillRect(w.x, w.y, w.w, w.h);
+          continue;
+        }
+        var fl = 0.86 + 0.14 * Math.sin(time * w.sp + w.ph);
+        var col = WIN_COLORS[w.col];
+        ctx.fillStyle = rgba(col, (on * w.a * fl * (0.7 + 0.3 * tt)).toFixed(3));
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        windowFloor++;
+      }
+    }
+
+    /* bottom strip */
+    var fg = ctx.createLinearGradient(0, baseY, 0, H);
+    fg.addColorStop(0, rgb(mix([8, 8, 16], [26, 16, 28], tt)));
+    fg.addColorStop(1, rgb(mix([5, 5, 12], [14, 9, 18], tt)));
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, baseY, W, H - baseY + 1);
+  }
+
+  function render() {
+    var tt = litSmooth;
+    drawSky(tt);
+    drawBack(tt);
+    drawGroundGlow(tt);
+
+    ctx.globalCompositeOperation = 'lighter';
+    drawFlashes();
+    drawParticles();
+    drawRockets();
+    ctx.globalCompositeOperation = 'source-over';
+
+    drawCity(tt);
+  }
+
+  /* ---------- letter UI ---------- */
+
+  var envWrap = document.getElementById('envWrap');
+  var envelope = document.getElementById('envelope');
+  var letterScene = document.getElementById('letterScene');
+  var letterShade = document.getElementById('letterShade');
+  var letterScroll = document.getElementById('letterScroll');
+  var letterClose = document.getElementById('letterClose');
+
+  function openLetter() {
+    if (!envelopeDone || letterOpen) return;
+    letterOpen = true;
+    envWrap.classList.add('opening');
+    letterScroll.scrollTop = 0;
+    letterScene.classList.add('open');
+    letterScene.setAttribute('aria-hidden', 'false');
+    window.setTimeout(function () {
+      try { letterClose.focus({ preventScroll: true }); } catch (e) { letterClose.focus(); }
+    }, 450);
+  }
+
+  function closeLetter() {
+    if (!letterOpen) return;
+    letterOpen = false;
+    letterScene.classList.remove('open');
+    letterScene.setAttribute('aria-hidden', 'true');
+    envWrap.classList.remove('opening');
+    try { envelope.focus({ preventScroll: true }); } catch (e) { envelope.focus(); }
+  }
+
+  envelope.addEventListener('click', openLetter);
+  letterClose.addEventListener('click', closeLetter);
+  letterShade.addEventListener('click', closeLetter);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Esc') closeLetter();
+  });
+
+  /* small read-only hook, used to check the page */
+  window.__newYear = {
+    get time() { return time; },
+    get lit() { return litSmooth; },
+    get envelope() { return envelopeDone; },
+    get letter() { return letterOpen; },
+    get bursts() { return burstCount; }
+  };
+
+  /* ---------- boot ---------- */
+
+  var resizeTimer = 0;
+  window.addEventListener('resize', function () {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(resize, 120);
+  });
+  window.addEventListener('orientationchange', function () {
+    window.setTimeout(resize, 200);
+  });
+
+  resize();
+
+  var last = 0;
+  function frame(now) {
+    if (!last) last = now;
+    var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  update(0);
+  render();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
