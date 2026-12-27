@@ -49,9 +49,9 @@
     line-height: 1;
     letter-spacing: 0.12em;
     padding-left: 0.12em;
-    color: #ffe3d2;
-    opacity: calc(0.06 + 0.52 * var(--lit, 0));
-    text-shadow: 0 0 22px rgba(255, 172, 130, 0.5), 0 0 70px rgba(255, 120, 152, 0.35);
+    color: #ffead9;
+    opacity: calc(0.07 + 0.62 * var(--lit, 0));
+    text-shadow: 0 0 24px rgba(255, 178, 132, 0.65), 0 0 80px rgba(255, 120, 152, 0.45);
     pointer-events: none;
   }
 
@@ -63,8 +63,8 @@
     width: min(300px, 76vw);
     z-index: 4;
     text-align: center;
-    transform: translateX(-170%) rotate(-12deg);
-    transition: transform 1.15s cubic-bezier(0.16, 0.9, 0.26, 1);
+    transform: translateX(-205%) rotate(-14deg);
+    transition: transform 1.2s cubic-bezier(0.16, 0.9, 0.26, 1);
     will-change: transform;
     pointer-events: none;
   }
@@ -268,6 +268,7 @@
     transform: none;
     opacity: 1;
   }
+  .letter:focus { outline: none; }
 
   .letter-top {
     flex: none;
@@ -372,7 +373,7 @@
 
 <div class="letter-scene" id="letterScene" aria-hidden="true">
   <div class="letter-shade" id="letterShade"></div>
-  <article class="letter" role="dialog" aria-modal="true" aria-label="A letter for you">
+  <article class="letter" role="dialog" aria-modal="true" aria-label="A letter for you" tabindex="-1">
     <header class="letter-top">
       <span class="letter-year">2027</span>
       <span class="letter-kicker">a letter for you</span>
@@ -442,10 +443,11 @@
   var time = 0;
   var lit = 0;          /* target light level, grows with each burst */
   var litSmooth = 0;    /* eased light level, used for drawing */
+  var skyPulse = 0;     /* short flash on the sky after each burst */
   var BURSTS = 10;
   var launched = 0;
   var burstCount = 0;
-  var nextLaunch = 1.35;
+  var nextLaunch = 1.1;
   var bonusOn = false;
   var nextBonus = 0;
   var envelopeAt = -1;
@@ -485,13 +487,18 @@
         y: baseY - bbh - 6,
         wins: []
       };
-      for (var i = 0; i < 7; i++) {
-        if (r() < 0.62) {
+      var bcols = Math.max(1, Math.floor((bbw - 10) / 10));
+      var brows = Math.max(1, Math.floor((bbh - 12) / 12.5));
+      var bsx = (bbw - 10) / bcols;
+      for (var bc = 0; bc < bcols; bc++) {
+        for (var br = 0; br < brows; br++) {
+          if (r() > 0.58) continue;
           bb.wins.push({
-            x: bb.x + 6 + r() * Math.max(1, bbw - 12),
-            y: bb.y + 8 + r() * Math.max(1, bbh - 16),
-            th: 0.25 + r() * 0.65,
-            a: 0.3 + r() * 0.45
+            x: bb.x + 5 + bc * bsx + (bsx - 3.2) / 2,
+            y: bb.y + 8 + br * 12.5,
+            w: 3.2, h: 4.4,
+            th: 0.16 + r() * 0.74,
+            a: 0.32 + r() * 0.42
           });
         }
       }
@@ -520,20 +527,20 @@
         windows: []
       };
 
-      var padX = 6, padTop = 12, padBottom = 8;
-      var cols = Math.max(1, Math.floor((bw - padX * 2 + 3) / 9));
-      var rows = Math.max(1, Math.floor((bh - padTop - padBottom + 4) / 13));
-      var cw = 4.2, ch = 6.4;
-      var gapX = cols > 1 ? (bw - padX * 2 - cols * cw) / (cols - 1) : 0;
-      var gapY = rows > 1 ? (bh - padTop - padBottom - rows * ch) / (rows - 1) : 0;
+      var padX = 6, padTop = 10, padBottom = 6;
+      var cols = Math.max(1, Math.floor((bw - 10) / 10));
+      var rows = Math.max(1, Math.floor((bh - 16) / 13.5));
+      var cw = 4.6, ch = 6.6;
+      var gapX = cols > 1 ? (bw - 10 - cols * cw) / (cols - 1) : 0;
+      var gapY = rows > 1 ? (bh - 16 - rows * ch) / (rows - 1) : 0;
       for (var c = 0; c < cols; c++) {
         for (var rr = 0; rr < rows; rr++) {
-          if (r() > 0.84) continue;
+          if (r() > 0.87) continue;
           b.windows.push({
-            x: b.x + padX + c * (cw + gapX),
-            y: b.top + padTop + rr * (ch + gapY),
-            th: r() * 0.88,
-            a: 0.5 + r() * 0.5,
+            x: b.x + 5 + c * (cw + gapX),
+            y: b.top + 8 + rr * (ch + gapY),
+            th: r() * 0.86,
+            a: 0.7 + r() * 0.3,
             col: r() < 0.62 ? 0 : (r() < 0.45 ? 1 : 2),
             ph: r() * 6.283,
             sp: 0.5 + r() * 1.5
@@ -590,10 +597,10 @@
   }
 
   function explode(x, y, col, type, big) {
-    var n = big ? 112 : 64;
-    var speedScale = 0.8 + 0.35 * Math.min(W, H) / 390;
-    var lifeBase = type === 'willow' ? 2.0 : 1.35 + Math.random() * 0.3;
-    var v0 = (type === 'ring' ? 4.7 : 4.2) * (big ? 1.28 : 1) * speedScale;
+    var n = big ? 142 : 82;
+    var speedScale = 0.82 + 0.38 * Math.min(W, H) / 390;
+    var lifeBase = type === 'willow' ? 2.0 : 1.4 + Math.random() * 0.3;
+    var v0 = (type === 'ring' ? 5.1 : 4.6) * (big ? 1.3 : 1) * speedScale;
     var i, ang, sp, pcol;
 
     for (i = 0; i < n; i++) {
@@ -613,7 +620,7 @@
         life: 0,
         max: lifeBase * (0.75 + Math.random() * 0.45),
         col: pcol,
-        size: (big ? 1.9 : 1.45) + Math.random() * 1.1,
+        size: (big ? 2.2 : 1.7) + Math.random() * 1.2,
         drag: type === 'willow' ? 0.975 : 0.966,
         grav: type === 'willow' ? 0.055 : 0.028 + Math.random() * 0.014,
         tw: Math.random() * 6.283
@@ -622,10 +629,11 @@
 
     flashes.push({
       x: x, y: y,
-      life: 0, max: 0.55,
+      life: 0, max: 0.6,
       col: col,
-      r: (big ? 155 : 112) * speedScale
+      r: (big ? 200 : 142) * speedScale
     });
+    skyPulse = Math.min(1, skyPulse + (big ? 0.95 : 0.6));
 
     /* each burst lights the city a little more */
     if (burstCount < BURSTS) {
@@ -644,7 +652,7 @@
       var finale = launched === BURSTS - 1;
       launchRocket({ big: finale, type: finale ? 'peony' : undefined });
       launched++;
-      nextLaunch = time + 1.28 + Math.random() * 0.34;
+      nextLaunch = time + 1.15 + Math.random() * 0.3;
     }
     if (lit >= 1 && !bonusOn) {
       bonusOn = true;
@@ -712,6 +720,8 @@
     /* smooth light */
     litSmooth += (lit - litSmooth) * (1 - Math.exp(-dt * 2.4));
     if (Math.abs(lit - litSmooth) < 0.0005) litSmooth = lit;
+    skyPulse *= Math.exp(-dt * 4.2);
+    if (skyPulse < 0.002) skyPulse = 0;
     root.style.setProperty('--lit', litSmooth.toFixed(3));
   }
 
@@ -736,8 +746,8 @@
 
     if (tt > 0.01) {
       var rg = ctx.createRadialGradient(W * 0.42, baseY, 10, W * 0.42, baseY, Math.max(W, H) * 0.66);
-      rg.addColorStop(0, 'rgba(255,176,120,' + (0.34 * tt).toFixed(3) + ')');
-      rg.addColorStop(0.45, 'rgba(255,120,112,' + (0.15 * tt).toFixed(3) + ')');
+      rg.addColorStop(0, 'rgba(255,182,120,' + (0.42 * tt).toFixed(3) + ')');
+      rg.addColorStop(0.45, 'rgba(255,122,110,' + (0.18 * tt).toFixed(3) + ')');
       rg.addColorStop(1, 'rgba(60,20,60,0)');
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
@@ -745,7 +755,7 @@
   }
 
   function drawBack(tt) {
-    var fill = rgb(mix([5, 6, 15], [16, 17, 40], tt));
+    var fill = rgb(mix([5, 6, 15], [22, 20, 48], tt));
     for (var i = 0; i < back.length; i++) {
       var b = back[i];
       ctx.fillStyle = fill;
@@ -754,8 +764,8 @@
         var w = b.wins[j];
         var on = clamp((tt - w.th) / 0.12, 0, 1);
         if (on <= 0) continue;
-        ctx.fillStyle = 'rgba(255,214,150,' + (on * w.a * 0.8).toFixed(3) + ')';
-        ctx.fillRect(w.x, w.y, 2.4, 3.2);
+        ctx.fillStyle = 'rgba(255,210,142,' + (on * w.a * (0.65 + 0.35 * tt)).toFixed(3) + ')';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
       }
     }
   }
@@ -781,7 +791,7 @@
     for (var i = 0; i < flashes.length; i++) {
       var fl = flashes[i];
       var p = fl.life / fl.max;
-      var a = (1 - p) * (1 - p) * 0.38;
+      var a = (1 - p) * (1 - p) * 0.52;
       var g = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.r * (0.55 + 0.55 * p));
       g.addColorStop(0, rgba(fl.col, a.toFixed(3)));
       g.addColorStop(0.35, rgba(fl.col, (a * 0.45).toFixed(3)));
@@ -799,18 +809,26 @@
       var fade = 1 - f;
       var alpha = Math.pow(fade, 1.25) * (0.78 + 0.22 * Math.sin(f * 22 + p.tw));
       if (alpha <= 0.012) continue;
-      var tx = p.x - p.vx * 2.4;
-      var ty = p.y - p.vy * 2.4;
-      ctx.strokeStyle = rgba(p.col, (alpha * 0.9).toFixed(3));
-      ctx.lineWidth = p.size * (0.55 + 0.6 * fade);
+      var tx = p.x - p.vx * 2.8;
+      var ty = p.y - p.vy * 2.8;
+      if (fade > 0.25) {
+        ctx.strokeStyle = rgba(p.col, (alpha * 0.2).toFixed(3));
+        ctx.lineWidth = p.size * 3.4 * (0.5 + 0.5 * fade);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(p.col, Math.min(1, alpha * 1.15).toFixed(3));
+      ctx.lineWidth = p.size * (0.6 + 0.55 * fade);
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
-      if (fade > 0.45) {
-        ctx.fillStyle = 'rgba(255,250,238,' + (alpha * 0.5).toFixed(3) + ')';
+      if (fade > 0.4) {
+        ctx.fillStyle = 'rgba(255,250,238,' + (alpha * 0.55).toFixed(3) + ')';
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 0.5, 0, 6.283);
+        ctx.arc(p.x, p.y, p.size * 0.55, 0, 6.283);
         ctx.fill();
       }
     }
@@ -839,9 +857,8 @@
   }
 
   function drawCity(tt) {
-    var fill = rgb(mix([8, 9, 20], [30, 27, 56], tt));
-    var roofCol = 'rgba(255,200,160,' + (0.1 * tt).toFixed(3) + ')';
-    var windowFloor = 0;
+    var fill = rgb(mix([8, 9, 20], [42, 36, 72], tt));
+    var roofCol = 'rgba(255,198,150,' + (0.24 * tt).toFixed(3) + ')';
 
     for (var i = 0; i < buildings.length; i++) {
       var b = buildings[i];
@@ -879,9 +896,13 @@
         }
         var fl = 0.86 + 0.14 * Math.sin(time * w.sp + w.ph);
         var col = WIN_COLORS[w.col];
-        ctx.fillStyle = rgba(col, (on * w.a * fl * (0.7 + 0.3 * tt)).toFixed(3));
+        var wa = on * w.a * (0.82 + 0.18 * fl) * (0.78 + 0.22 * tt);
+        if (wa > 0.3) {
+          ctx.fillStyle = rgba(col, (wa * 0.16).toFixed(3));
+          ctx.fillRect(w.x - 1.8, w.y - 1.8, w.w + 3.6, w.h + 3.6);
+        }
+        ctx.fillStyle = rgba(col, Math.min(1, wa).toFixed(3));
         ctx.fillRect(w.x, w.y, w.w, w.h);
-        windowFloor++;
       }
     }
 
@@ -894,7 +915,7 @@
   }
 
   function render() {
-    var tt = litSmooth;
+    var tt = Math.min(1, litSmooth + skyPulse * 0.1);
     drawSky(tt);
     drawBack(tt);
     drawGroundGlow(tt);
@@ -916,6 +937,7 @@
   var letterShade = document.getElementById('letterShade');
   var letterScroll = document.getElementById('letterScroll');
   var letterClose = document.getElementById('letterClose');
+  var letterEl = document.querySelector('.letter');
 
   function openLetter() {
     if (!envelopeDone || letterOpen) return;
@@ -925,7 +947,7 @@
     letterScene.classList.add('open');
     letterScene.setAttribute('aria-hidden', 'false');
     window.setTimeout(function () {
-      try { letterClose.focus({ preventScroll: true }); } catch (e) { letterClose.focus(); }
+      try { letterEl.focus({ preventScroll: true }); } catch (e) { letterEl.focus(); }
     }, 450);
   }
 
@@ -935,7 +957,6 @@
     letterScene.classList.remove('open');
     letterScene.setAttribute('aria-hidden', 'true');
     envWrap.classList.remove('opening');
-    try { envelope.focus({ preventScroll: true }); } catch (e) { envelope.focus(); }
   }
 
   envelope.addEventListener('click', openLetter);
@@ -951,7 +972,12 @@
     get lit() { return litSmooth; },
     get envelope() { return envelopeDone; },
     get letter() { return letterOpen; },
-    get bursts() { return burstCount; }
+    get bursts() { return burstCount; },
+    get windows() {
+      var n = 0;
+      for (var i = 0; i < buildings.length; i++) n += buildings[i].windows.length;
+      return n;
+    }
   };
 
   /* ---------- boot ---------- */
