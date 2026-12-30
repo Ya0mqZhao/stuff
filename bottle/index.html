@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050813">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="A letter that washed in with the tide.">
+<title>Message in a Bottle</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  html { background: #050813; }
+  body {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #050813;
+    color: #e9f0f7;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    background: #050813;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .title {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: max(14px, calc(env(safe-area-inset-top) + 8px));
+    z-index: 2;
+    margin: 0;
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    padding-left: 0.34em;
+    text-transform: uppercase;
+    color: #9fb4da;
+    text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+  }
+
+  .hint {
+    position: fixed;
+    left: 50%;
+    bottom: max(9vh, calc(env(safe-area-inset-bottom) + 26px));
+    z-index: 3;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #dbe8f4;
+    font: 700 11px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
+    cursor: pointer;
+    animation: hintPulse 1.9s steps(2, end) infinite;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hint[hidden] { display: none; }
+  .hint:focus-visible { outline: 2px solid #9fb4da; outline-offset: 4px; }
+  .chev {
+    display: inline-block;
+    margin-left: 0.1em;
+    color: #f0d79a;
+    animation: chevBob 1.1s steps(2, end) infinite;
+  }
+  @keyframes hintPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  @keyframes chevBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+
+  .veil {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    background: rgba(3, 5, 12, 0.62);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s steps(5, end);
+  }
+  .veil.on { opacity: 1; pointer-events: auto; }
+
+  .sheet {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 6;
+    width: min(340px, 88vw);
+    transform: translate(-50%, -50%) translate(var(--sx, 0px), var(--sy, 0px)) rotate(-90deg) scale(0.32, 0.075);
+    transform-origin: 50% 50%;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.95s steps(10, end), opacity 0.2s steps(2, end);
+  }
+  .sheet.show { opacity: 1; }
+  .sheet.open {
+    transform: translate(-50%, -50%) translate(0px, 0px) rotate(-1.4deg) scale(1);
+    pointer-events: auto;
+  }
+
+  .paper {
+    position: relative;
+    padding: 34px clamp(21px, 6.2vw, 28px) 30px;
+    background-color: #f2e7ca;
+    background-image:
+      radial-gradient(circle at 14% 20%, rgba(128, 92, 48, 0.16) 0 2px, transparent 2.6px),
+      radial-gradient(circle at 86% 76%, rgba(128, 92, 48, 0.14) 0 2px, transparent 2.6px),
+      radial-gradient(circle at 72% 12%, rgba(128, 92, 48, 0.12) 0 1.5px, transparent 2px),
+      radial-gradient(circle at 24% 88%, rgba(128, 92, 48, 0.14) 0 1.5px, transparent 2px),
+      linear-gradient(180deg, #f4ead0 0%, #f0e4c6 55%, #e9dbb9 100%);
+    background-size: 46px 52px, 58px 44px, 38px 40px, 52px 62px, 100% 100%;
+    box-shadow:
+      inset 0 0 0 2px #d9c9a5,
+      inset 0 0 0 5px #f2e7ca,
+      inset 0 0 24px rgba(120, 84, 38, 0.3),
+      0 10px 0 rgba(0, 0, 0, 0.3);
+    color: #3a2c22;
+    clip-path: polygon(
+      0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0,
+      calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+      100% 57%, calc(100% - 4px) 57%, calc(100% - 4px) 59.5%, 100% 59.5%,
+      100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+      8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px)
+    );
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #letterBody {
+    margin: 0;
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+    font-size: clamp(15.5px, 4.35vw, 18.5px);
+    line-height: 1.82;
+    letter-spacing: 0.005em;
+    color: #3a2c22;
+    overflow-wrap: break-word;
+  }
+  #letterBody p { margin: 0 0 0.95em; }
+  #letterBody p:last-child { margin-bottom: 0; }
+  .caret {
+    display: inline-block;
+    width: 0.48em;
+    height: 0.95em;
+    margin-left: 1px;
+    vertical-align: -0.12em;
+    background: #3a2c22;
+    animation: blink 0.9s steps(2, end) infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  .close {
+    display: block;
+    margin: 18px auto 0;
+    padding: 12px 18px 12px 21px;
+    border: 2px solid rgba(242, 231, 202, 0.6);
+    border-radius: 0;
+    background: rgba(8, 12, 26, 0.55);
+    color: #f2e7ca;
+    font: 700 11px/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s steps(3, end);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .close.on { opacity: 1; pointer-events: auto; }
+  .close:focus-visible { outline: 2px solid #f2e7ca; outline-offset: 4px; }
+
+  @media (max-height: 640px) {
+    .sheet { width: min(440px, 86vw); }
+    .paper { padding: 20px 24px 18px; }
+    #letterBody { font-size: 14.5px; line-height: 1.62; }
+    #letterBody p { margin-bottom: 0.65em; }
+    .close { margin-top: 12px; padding: 9px 14px 9px 17px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<p class="title">message in a bottle</p>
+<button class="hint" id="hint" type="button" aria-label="Tap the bottle to open the letter" hidden>tap the bottle <span class="chev" aria-hidden="true">&#9662;</span></button>
+<div class="veil" id="veil"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Letter from the bottle">
+  <div class="paper" id="paper"><div id="letterBody"></div></div>
+  <button class="close" id="close" type="button">close</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var PARAS = [
+    'goodbye never sounds right to me. it sounds like we will never see each other again.',
+    'it makes my day better just to see you working hard in the cnc room. i don\'t want to lose that.',
+    'so i\'ll be by your side every day. we will never separate.',
+    'this isn\'t goodbye, it\'s just see you soon.'
+  ];
+
+  var canvas = document.getElementById('scene');
+  var ctx = canvas.getContext('2d');
+  var hint = document.getElementById('hint');
+  var veil = document.getElementById('veil');
+  var sheet = document.getElementById('sheet');
+  var paper = document.getElementById('paper');
+  var bodyEl = document.getElementById('letterBody');
+  var closeBtn = document.getElementById('close');
+
+  var SKY = ['#050813', '#060a18', '#080d1e', '#0a1126', '#0d152e', '#101a37', '#131f40', '#162449', '#1a2a52'];
+  var SHADES = ['#0c1b36', '#0f2241', '#12294b', '#153055', '#193860', '#1d406b'];
+  var FOAM = ['#3f6485', '#547c9c', '#6b94b2', '#84aac5', '#9dbed7', '#b8d5e6'];
+  var PAL = {
+    G: '#3f6e85', g: '#244a5e', H: '#a9d6e2', W: '#e9f7fa',
+    C: '#c08f5a', c: '#8a5e3c', D: '#ddb47e',
+    P: '#f0e3c4', p: '#c9b48d', r: '#c4505e', s: '#7c2f3c'
+  };
+
+  function mulberry(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, p) { return a + (b - a) * p; }
+
+  /* ---------------- state ---------------- */
+  var now = 0, lastDraw = -1;
+  var st = {
+    W: 120, H: 260, pxW: 3, pxH: 3,
+    stars: [], grains: [], ripples: [], prints: [], starfish: [], shellA: [], shellB: []
+  };
+  var B = { state: 'washing', t: 0, popT: 0 };
+  var splashT = -10;
+  var cork = null, sparkles = [];
+  var popped = false, sheetUp = false, closing = false;
+
+  /* ---------------- resize / scene props ---------------- */
+  function resize() {
+    var cssW = window.innerWidth, cssH = window.innerHeight;
+    var W = cssW <= 520 ? 120 : 220;
+    var S = cssW / W;
+    var H = Math.max(120, Math.ceil(cssH / S));
+    canvas.width = W;
+    canvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+    st.W = W; st.H = H;
+    st.pxW = cssW / W; st.pxH = cssH / H;
+    buildProps();
+  }
+
+  function buildProps() {
+    var W = st.W, H = st.H, horizon = Math.round(H * 0.47);
+    var rnd = mulberry(20261230);
+    var i, n;
+
+    st.stars = [];
+    n = clamp(Math.round(W * H / 760), 18, 60);
+    for (i = 0; i < n; i++) {
+      st.stars.push({
+        x: Math.floor(rnd() * W),
+        y: Math.floor(2 + rnd() * horizon * 0.86),
+        ph: rnd() * 6.28,
+        sp: 0.6 + rnd() * 1.9,
+        big: rnd() < 0.1
+      });
+    }
+    st.stars.push({ x: Math.round(W * 0.16), y: Math.round(H * 0.10), ph: 1.0, sp: 1.1, big: true });
+    st.stars.push({ x: Math.round(W * 0.42), y: Math.round(H * 0.21), ph: 2.4, sp: 0.8, big: true });
+    st.stars.push({ x: Math.round(W * 0.88), y: Math.round(H * 0.32), ph: 0.4, sp: 1.4, big: true });
+    st.stars.push({ x: Math.round(W * 0.55), y: Math.round(H * 0.07), ph: 3.1, sp: 1.0, big: true });
+
+    st.grains = [];
+    var gcols = ['#1d1815', '#0f0c0b', '#231c17', '#0c0a09'];
+    for (i = 0; i < W * 7; i++) {
+      st.grains.push({
+        x: Math.floor(rnd() * W),
+        yf: 0.80 + rnd() * 0.195,
+        c: gcols[Math.floor(rnd() * 4)],
+        big: rnd() < 0.18
+      });
+    }
+    st.ripples = [];
+    for (i = 0; i < 9; i++) {
+      st.ripples.push({
+        x: Math.floor(rnd() * W * 0.85),
+        yf: 0.84 + rnd() * 0.13,
+        len: 4 + Math.floor(rnd() * 7),
+        c: rnd() < 0.5 ? '#1c1714' : '#0e0c0a'
+      });
+    }
+
+    st.prints = [];
+    for (i = 0; i < 7; i++) {
+      var p = i / 6;
+      st.prints.push({
+        x: Math.round(W * (0.10 + 0.40 * p) + 2.2 * Math.sin(p * 3.1)),
+        y: Math.round(H * (0.965 - 0.075 * p) + 0.8 * Math.sin(p * 5)),
+        side: i % 2 === 0 ? 1 : -1
+      });
+    }
+
+    st.starfish = makeStarfish();
+    st.shellA = makeGrid(['.aba.', 'ababa', 'ababa', '.bbb.'], { a: '#eadcbe', b: '#c7b08e' });
+    st.shellB = makeGrid(['.aa.', 'aaba', '.bb.'], { a: '#e6b9ab', b: '#b98a7f' });
+  }
+
+  function makeGrid(rows, pal) {
+    var out = [];
+    for (var y = 0; y < rows.length; y++) {
+      for (var x = 0; x < rows[y].length; x++) {
+        var ch = rows[y].charAt(x);
+        if (pal[ch]) out.push({ dx: x, dy: y, c: pal[ch] });
+      }
+    }
+    return out;
+  }
+
+  function makeStarfish() {
+    var out = [], arms = [-90, -18, 54, 126, 198];
+    for (var dy = -4; dy <= 4; dy++) {
+      for (var dx = -4; dx <= 4; dx++) {
+        var best = 9, along = 0;
+        for (var a = 0; a < arms.length; a++) {
+          var ang = arms[a] * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang);
+          var tt = clamp(dx * ux + dy * uy, 0, 4.4);
+          var qx = tt * ux, qy = tt * uy;
+          var dist = Math.sqrt((dx - qx) * (dx - qx) + (dy - qy) * (dy - qy));
+          if (dist < best) { best = dist; along = tt; }
+        }
+        var r = Math.sqrt(dx * dx + dy * dy);
+        if (best <= 1.35 - 0.09 * along || r <= 1.45) {
+          var c = '#d1705c';
+          if (dy <= -2 && dx <= 0) c = '#ea917a';
+          else if (dy >= 2 && dx >= -1) c = '#9a493c';
+          else if (dx === 0 && dy === 0) c = '#e9a08c';
+          out.push({ dx: dx, dy: dy, c: c });
+        }
+      }
+    }
+    return out;
+  }
+
+  /* ---------------- bottle sprite ---------------- */
+  function makeBottle() {
+    var Wd = 12, Hd = 22, g = [], x, y;
+    for (y = 0; y < Hd; y++) {
+      g.push([]);
+      for (x = 0; x < Wd; x++) g[y].push('.');
+    }
+    function put(px, py, w, h, c) {
+      for (var j = py; j < py + h; j++) {
+        for (var i = px; i < px + w; i++) {
+          if (j >= 0 && j < Hd && i >= 0 && i < Wd) g[j][i] = c;
+        }
+      }
+    }
+    // cork
+    put(4, 0, 4, 3, 'C'); put(4, 2, 4, 1, 'c'); put(5, 0, 2, 1, 'D'); put(4, 1, 1, 1, 'D');
+    // lip
+    put(3, 3, 6, 1, 'G'); put(4, 3, 2, 1, 'H'); put(8, 3, 1, 1, 'g');
+    put(3, 4, 6, 1, 'g');
+    // neck
+    put(4, 5, 4, 4, 'G'); put(5, 5, 2, 1, 'g'); put(7, 5, 1, 4, 'g'); put(5, 6, 1, 2, 'H');
+    // shoulder
+    put(3, 9, 6, 1, 'G'); put(3, 9, 1, 1, 'g'); put(4, 9, 1, 1, 'H'); put(8, 9, 1, 1, 'g');
+    put(2, 10, 8, 1, 'G'); put(2, 10, 1, 1, 'g'); put(3, 10, 1, 1, 'H'); put(9, 10, 1, 1, 'g');
+    // body
+    put(2, 11, 8, 9, 'G'); put(2, 11, 1, 9, 'g'); put(9, 11, 1, 9, 'g');
+    put(3, 11, 1, 8, 'H'); put(8, 11, 1, 8, 'G');
+    // rolled paper inside
+    put(4, 11, 4, 8, 'P'); put(7, 11, 1, 8, 'p'); put(4, 18, 4, 1, 'p');
+    // red ribbon
+    put(4, 13, 4, 1, 'r'); put(4, 14, 4, 1, 's'); put(7, 13, 1, 1, 's');
+    // base
+    put(4, 19, 4, 1, 'g');
+    put(3, 20, 6, 1, 'g'); put(4, 21, 4, 1, 'g');
+    // glass shine
+    g[12][3] = 'W'; g[16][3] = 'W'; g[6][5] = 'W';
+    return g;
+  }
+  var BOTTLE = makeBottle();
+
+  function rotGrid(grid, deg) {
+    var h = grid.length, w = grid[0].length;
+    if (deg % 360 === 0) return { w: w, h: h, g: grid };
+    var a = deg * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    var rw = Math.ceil(Math.abs(w * cos) + Math.abs(h * sin));
+    var rh = Math.ceil(Math.abs(w * sin) + Math.abs(h * cos));
+    var out = [], x, y;
+    for (y = 0; y < rh; y++) {
+      out.push([]);
+      for (x = 0; x < rw; x++) out[y].push(null);
+    }
+    var cx = (w - 1) / 2, cy = (h - 1) / 2, ox = (rw - 1) / 2, oy = (rh - 1) / 2;
+    for (y = 0; y < rh; y++) {
+      for (x = 0; x < rw; x++) {
+        var dx = x - ox, dy = y - oy;
+        var sx = Math.round(dx * cos + dy * sin + cx);
+        var sy = Math.round(-dx * sin + dy * cos + cy);
+        if (sx >= 0 && sx < w && sy >= 0 && sy < h) out[y][x] = grid[sy][sx];
+      }
+    }
+    return { w: rw, h: rh, g: out };
+  }
+  var rotCache = {};
+  function rotated(deg) {
+    deg = ((deg % 360) + 360) % 360;
+    if (!rotCache[deg]) rotCache[deg] = rotGrid(BOTTLE, deg);
+    return rotCache[deg];
+  }
+
+  function blit(grid, ox, oy) {
+    var last = '';
+    for (var y = 0; y < grid.length; y++) {
+      var row = grid[y];
+      for (var x = 0; x < row.length; x++) {
+        var ch = row[x];
+        if (!ch || ch === '.') continue;
+        if (ch !== last) { ctx.fillStyle = PAL[ch]; last = ch; }
+        ctx.fillRect(ox + x, oy + y, 1, 1);
+      }
+    }
+  }
+
+  var CORK_GRID = makeGrid(['DCCC', 'cCCc', 'cccc'], { D: '#ddb47e', C: '#c08f5a', c: '#8a5e3c' });
+
+  /* ---------------- bottle pose ---------------- */
+  function bottlePose() {
+    var W = st.W, H = st.H;
+    var restX = Math.round(W * 0.67), restBottom = Math.round(H * 0.815);
+    var horizon = Math.round(H * 0.47);
+    if (B.state === 'washing') {
+      var p = clamp(B.t / 3.0, 0, 1);
+      var e = 1 - Math.pow(1 - p, 2.2);
+      var x = lerp(W + 9, restX, e);
+      var y = lerp(horizon + 30, restBottom, e);
+      var bob = Math.sin(B.t * 3.1) * 1.8 * (1 - p);
+      var ang = Math.round(Math.sin(B.t * 2.7) * 22 / 15) * 15;
+      ang = clamp(ang, -30, 30);
+      if (p > 0.9) ang = 0;
+      return { cx: Math.round(x), bottom: Math.round(y + bob), angle: ang, restX: restX, restBottom: restBottom, p: p };
+    }
+    if (B.state === 'popping') {
+      var k = clamp((B.popT - 0.22) / 0.42, 0, 1);
+      var idx = Math.min(6, Math.floor(k * 7));
+      return { cx: restX, bottom: restBottom, angle: -15 * idx, restX: restX, restBottom: restBottom, p: 1 };
+    }
+    return { cx: restX, bottom: restBottom, angle: 0, restX: restX, restBottom: restBottom, p: 1 };
+  }
+
+  /* ---------------- drawing ---------------- */
+  function fillCircle(cx, cy, r) {
+    for (var dy = -r; dy <= r; dy++) {
+      var half = Math.round(Math.sqrt(r * r - dy * dy));
+      ctx.fillRect(cx - half, cy + dy, 2 * half + 1, 1);
+    }
+  }
+
+  function draw() {
+    var W = st.W, H = st.H, t = now, x, y, i;
+    var horizon = Math.round(H * 0.47);
+    var sandBase = Math.round(H * 0.70);
+    var moonX = Math.round(W * 0.74), moonY = Math.round(H * 0.165);
+    var moonR = Math.max(6, Math.round(W * 0.068));
+
+    // sky bands
+    ctx.fillStyle = SKY[0];
+    ctx.fillRect(0, 0, W, horizon);
+    for (i = 0; i < 9; i++) {
+      var y0 = Math.round(i * horizon / 9), y1 = Math.round((i + 1) * horizon / 9);
+      ctx.fillStyle = SKY[i];
+      ctx.fillRect(0, y0, W, y1 - y0);
+    }
+
+    // stars
+    for (i = 0; i < st.stars.length; i++) {
+      var s = st.stars[i];
+      if (s.y > horizon - 3) continue;
+      var a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s.sp + s.ph));
+      if (s.big) {
+        ctx.fillStyle = 'rgba(236,232,214,' + (a * 0.85).toFixed(2) + ')';
+        ctx.fillRect(s.x - 1, s.y, 3, 1);
+        ctx.fillRect(s.x, s.y - 1, 1, 3);
+        ctx.fillStyle = 'rgba(255,251,238,' + a.toFixed(2) + ')';
+        ctx.fillRect(s.x, s.y, 1, 1);
+      } else {
+        ctx.fillStyle = 'rgba(214,224,246,' + (a * 0.8).toFixed(2) + ')';
+        ctx.fillRect(s.x, s.y, 1, 1);
+      }
+    }
+
+    // moon
+    ctx.fillStyle = 'rgba(26,36,84,0.6)';
+    fillCircle(moonX, moonY, moonR + 5);
+    ctx.fillStyle = 'rgba(42,56,114,0.6)';
+    fillCircle(moonX, moonY, moonR + 3);
+    ctx.fillStyle = '#efe6c6';
+    fillCircle(moonX, moonY, moonR);
+    ctx.fillStyle = '#fbf4dc';
+    fillCircle(moonX - 1, moonY - 1, Math.max(2, moonR - 3));
+    ctx.fillStyle = '#dcd1ad';
+    ctx.fillRect(moonX - 2, moonY + 1, 2, 2);
+    ctx.fillRect(moonX + 2, moonY - 3, 2, 2);
+    ctx.fillRect(moonX + 1, moonY + 3, 2, 1);
+    ctx.fillStyle = '#c9be9a';
+    ctx.fillRect(moonX - 3, moonY + 3, 1, 1);
+    ctx.fillRect(moonX + 3, moonY + 1, 1, 1);
+
+    // shoreline curves
+    var roll = 3.0 * Math.sin(t * 0.62) + 1.3 * Math.sin(t * 0.97 + 1.3);
+    var wl = new Array(W), wb = new Array(W);
+    for (x = 0; x < W; x++) {
+      var yy = sandBase + roll + 2.0 * Math.sin(x * 0.085 + t * 1.35) + 1.1 * Math.sin(x * 0.21 - t * 1.9);
+      wl[x] = Math.max(horizon + 4, Math.round(yy));
+      var b = Math.round(sandBase + 9 + roll * 0.85 + 1.2 * Math.sin(x * 0.05 + 0.8));
+      if (b < wl[x] + 2) b = wl[x] + 2;
+      wb[x] = Math.min(H - 2, b);
+    }
+
+    // sea base
+    ctx.fillStyle = '#0a1730';
+    for (x = 0; x < W; x++) ctx.fillRect(x, horizon, 1, wl[x] - horizon);
+
+    // rolling wave bands + foam lines
+    var SPAN = 13, COUNT = 6;
+    var off = (t * 6.2) % SPAN;
+    for (var k = 0; k < COUNT; k++) {
+      var base = sandBase + 10 - (COUNT - 1 - k) * SPAN + off;
+      if (base < horizon + 3) continue;
+      ctx.fillStyle = SHADES[k];
+      for (x = 0; x < W; x++) {
+        var fy = Math.round(base + 2.2 * Math.sin(x * 0.10 + k * 1.6 + t * 0.7));
+        if (fy >= wl[x]) continue;
+        ctx.fillRect(x, fy, 1, wl[x] - fy);
+      }
+      for (x = 0; x < W; x++) {
+        var fy2 = Math.round(base + 2.2 * Math.sin(x * 0.10 + k * 1.6 + t * 0.7));
+        if (fy2 >= wl[x] - 1 || fy2 <= horizon) continue;
+        var gap = (x + k * 5 + Math.floor(t * 4)) % 7;
+        if (gap === 0 || gap === 1) continue;
+        ctx.fillStyle = FOAM[k];
+        ctx.fillRect(x, fy2, 1, 1);
+        if (gap === 3 && k >= 3) {
+          ctx.fillStyle = FOAM[Math.max(0, k - 1)];
+          ctx.fillRect(x, fy2 + 1, 1, 1);
+        }
+      }
+    }
+
+    // sand: wet band + dark dry foreground
+    for (x = 0; x < W; x++) {
+      ctx.fillStyle = '#282320';
+      ctx.fillRect(x, wl[x], 1, wb[x] - wl[x] + 1);
+      ctx.fillStyle = '#1c1815';
+      ctx.fillRect(x, wb[x], 1, 1);
+      ctx.fillStyle = '#14100e';
+      ctx.fillRect(x, wb[x] + 1, 1, H - wb[x] - 1);
+      if ((x + wb[x]) % 2 === 0) {
+        ctx.fillStyle = '#1b1613';
+        ctx.fillRect(x, wb[x] + 1, 1, 1);
+      }
+    }
+
+    // waterline foam edge and wet rim
+    for (x = 0; x < W; x++) {
+      var gap2 = (x + Math.floor(t * 3)) % 6;
+      ctx.fillStyle = gap2 < 4 ? '#d6e5f0' : '#7fa2bd';
+      ctx.fillRect(x, wl[x], 1, 1);
+      if (gap2 === 1 || gap2 === 2) {
+        ctx.fillStyle = '#3b4557';
+        ctx.fillRect(x, wl[x] + 1, 1, 1);
+      }
+    }
+
+    // dry sand ripples and grains
+    for (i = 0; i < st.ripples.length; i++) {
+      var rp = st.ripples[i], ry = Math.round(rp.yf * H);
+      if (rp.x < 0 || rp.x >= W) continue;
+      if (ry <= wb[rp.x] + 2) continue;
+      ctx.fillStyle = rp.c;
+      for (x = rp.x; x < rp.x + rp.len && x < W; x++) {
+        if ((x - rp.x) % 2 === 0) ctx.fillRect(x, ry, 1, 1);
+      }
+    }
+    for (i = 0; i < st.grains.length; i++) {
+      var gr = st.grains[i], gy = Math.round(gr.yf * H);
+      if (gy <= wb[gr.x] + 1 || gy >= H) continue;
+      ctx.fillStyle = gr.c;
+      ctx.fillRect(gr.x, gy, 1, 1);
+      if (gr.big) ctx.fillRect(gr.x + 1, gy, 1, 1);
+    }
+
+    // footprints trail in the sand
+    for (i = 0; i < st.prints.length; i++) {
+      var fp = st.prints[i];
+      if (fp.y <= wb[clamp(fp.x, 0, W - 1)] + 2 || fp.y >= H - 1) continue;
+      ctx.fillStyle = '#090807';
+      ctx.fillRect(fp.x - 1, fp.y, 3, 2);
+      ctx.fillRect(fp.x - 1 + (fp.side > 0 ? 1 : 0), fp.y - 1, 2, 1);
+      ctx.fillStyle = '#241d18';
+      ctx.fillRect(fp.x - 1, fp.y + 1, 3, 1);
+    }
+
+    // starfish + shells
+    var sfx = Math.round(W * 0.24), sfy = Math.round(H * 0.885);
+    for (i = 0; i < st.starfish.length; i++) {
+      var sp2 = st.starfish[i];
+      ctx.fillStyle = '#0b0908';
+      ctx.fillRect(sfx + sp2.dx + 1, sfy + sp2.dy + 1, 1, 1);
+    }
+    for (i = 0; i < st.starfish.length; i++) {
+      ctx.fillStyle = st.starfish[i].c;
+      ctx.fillRect(sfx + st.starfish[i].dx, sfy + st.starfish[i].dy, 1, 1);
+    }
+    drawBits(st.shellA, Math.round(W * 0.86) - 2, Math.round(H * 0.885));
+    drawBits(st.shellB, Math.round(W * 0.77) - 2, Math.round(H * 0.945));
+
+    // moonlight reflection on water and wet sand
+    for (y = horizon + 1; y < H - 1; y++) {
+      var dyh = y - horizon;
+      if (dyh > 62) break;
+      var half = 1 + dyh * 0.075 + 1.6 * (0.5 + 0.5 * Math.sin(y * 0.9 + t * 2.1));
+      var sway = Math.sin(y * 0.6 + t * 1.7) * (1 + dyh * 0.04);
+      var cxr = moonX + sway;
+      var xa = Math.round(cxr - half), xb = Math.round(cxr + half);
+      if (xa < 0) xa = 0;
+      if (xb > W - 1) xb = W - 1;
+      for (x = xa; x <= xb; x++) {
+        if (((x + y * 3 + Math.floor(t * 2.2)) % 4) === 0) continue;
+        if (y < wl[x]) {
+          var bright = 0.5 + 0.5 * Math.sin(y * 0.8 - t * 2.4 + x * 0.5);
+          ctx.fillStyle = bright > 0.55 ? '#dfe8f3' : '#8ea7c4';
+          ctx.fillRect(x, y, 1, 1);
+        } else if (y <= wb[x] && y < wl[x] + 13) {
+          if (((x + y + Math.floor(t * 2)) % 3) !== 0) {
+            ctx.fillStyle = '#55617e';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    }
+
+    // bottle
+    var pose = bottlePose();
+    if (pose.p > 0.55) {
+      var sh = Math.round(pose.restBottom);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(pose.restX - 7, sh - 1, 14, 2);
+      ctx.fillRect(pose.restX - 4, sh + 1, 8, 1);
+    }
+    if (B.state === 'washing') {
+      var bx = pose.cx, by = pose.bottom;
+      var gapb = Math.floor(t * 6) % 4;
+      ctx.fillStyle = '#cfe2ef';
+      for (x = bx - 9; x <= bx + 9; x++) {
+        if ((x + gapb) % 4 < 2) ctx.fillRect(x, by, 1, 1);
+      }
+      ctx.fillStyle = '#7fa2bd';
+      for (x = bx - 7; x <= bx + 7; x++) {
+        if ((x + gapb) % 3 === 0) ctx.fillRect(x, by + 1, 1, 1);
+      }
+    }
+    var rg = rotated(pose.angle);
+    var lift = pose.angle <= -75 ? -4 : 0;
+    var bcx = pose.cx, bcy = pose.bottom - 11 + lift;
+    var ox = Math.round(bcx - (rg.w - 1) / 2), oy = Math.round(bcy - (rg.h - 1) / 2);
+    blit(rg.g, ox, oy);
+
+    // landing splash
+    var sp = (now - splashT) / 0.95;
+    if (sp >= 0 && sp < 1) {
+      for (i = 0; i < 14; i++) {
+        var ang2 = i / 14 * Math.PI * 2;
+        var rr = 5 + sp * 13;
+        var sx = Math.round(pose.restX + Math.cos(ang2) * rr * 1.35);
+        var sy = Math.round(pose.restBottom - 1 + Math.sin(ang2) * rr * 0.34);
+        if (sp > 0.45 && i % 2 === 0) continue;
+        ctx.fillStyle = sp < 0.5 ? '#cfe2ef' : '#8fb0c8';
+        ctx.fillRect(sx, sy, 1 + (i % 2), 1);
+      }
+    }
+
+    // cork flying out
+    if (cork) {
+      var cxp = Math.round(cork.x), cyp = Math.round(cork.y);
+      var grid = rotGrid(CORK_GRID, cork.rot % 360);
+      blit(grid, Math.round(cxp - grid.w / 2), Math.round(cyp - grid.h / 2));
+    }
+
+    // pixel sparkles
+    for (i = 0; i < sparkles.length; i++) {
+      var pq = sparkles[i];
+      var px = Math.round(pq.x), py = Math.round(pq.y);
+      var life = pq.life / pq.max;
+      if (pq.big) {
+        ctx.fillStyle = life > 0.4 ? '#ffe9a8' : '#d9b56a';
+        ctx.fillRect(px - 1, py, 3, 1);
+        ctx.fillRect(px, py - 1, 1, 3);
+        ctx.fillStyle = '#fff8e4';
+        ctx.fillRect(px, py, 1, 1);
+      } else {
+        ctx.fillStyle = life > 0.45 ? '#fff4d2' : '#e0c283';
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+  }
+
+  function drawBits(bits, ox, oy) {
+    var last = '';
+    for (var i = 0; i < bits.length; i++) {
+      var b = bits[i];
+      ctx.fillStyle = '#0b0908';
+      ctx.fillRect(ox + b.dx + 1, oy + b.dy + 1, 1, 1);
+    }
+    for (i = 0; i < bits.length; i++) {
+      if (bits[i].c !== last) { ctx.fillStyle = bits[i].c; last = bits[i].c; }
+      ctx.fillRect(ox + bits[i].dx, oy + bits[i].dy, 1, 1);
+    }
+  }
+
+  /* ---------------- update loop ---------------- */
+  function update(dt) {
+    now += dt;
+    if (B.state === 'washing') {
+      B.t += dt;
+      if (B.t >= 3.0) {
+        B.state = 'settled';
+        B.t = 0;
+        splashT = now;
+        hint.hidden = false;
+      }
+    } else if (B.state === 'popping') {
+      B.popT += dt;
+      if (!popped && B.popT >= 0.06) {
+        popped = true;
+        spawnCork();
+      }
+      if (!sheetUp && B.popT >= 0.64) {
+        sheetUp = true;
+        openSheet();
+      }
+    }
+    if (cork) {
+      cork.vy += 150 * dt;
+      cork.x += cork.vx * dt;
+      cork.y += cork.vy * dt;
+      cork.rot += cork.spin * dt;
+      if (cork.y > st.H + 10) cork = null;
+    }
+    for (var i = sparkles.length - 1; i >= 0; i--) {
+      var s = sparkles[i];
+      s.vy += 56 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) sparkles.splice(i, 1);
+    }
+  }
+
+  function spawnCork() {
+    var W = st.W, H = st.H;
+    var restX = Math.round(W * 0.67), restBottom = Math.round(H * 0.815);
+    var mx = restX, my = restBottom - 23;
+    cork = { x: mx, y: my, vx: 26, vy: -46, rot: 0, spin: 420 };
+    var rnd = mulberry(777);
+    sparkles = [];
+    for (var i = 0; i < 22; i++) {
+      var ang = -Math.PI / 2 + (rnd() - 0.5) * Math.PI * 1.5;
+      var spd = 12 + rnd() * 30;
+      sparkles.push({
+        x: mx + (rnd() - 0.5) * 4,
+        y: my + (rnd() - 0.5) * 4,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 12,
+        life: 0.5 + rnd() * 0.55,
+        max: 1,
+        big: rnd() < 0.35
+      });
+      sparkles[sparkles.length - 1].max = sparkles[sparkles.length - 1].life;
+    }
+  }
+
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (lastDraw < 0) lastDraw = ts - 33;
+    var gap = ts - lastDraw;
+    if (gap < 30) return;
+    lastDraw = ts;
+    update(Math.min(0.05, gap / 1000));
+    draw();
+  }
+
+  /* ---------------- letter interaction ---------------- */
+  var typer = null, typing = false, tSpans = [], caret = null, revealAll = false;
+
+  function startPop() {
+    if (B.state !== 'settled' || closing) return;
+    hint.hidden = true;
+    B.state = 'popping';
+    B.popT = 0;
+    popped = false;
+    sheetUp = false;
+    revealAll = false;
+  }
+
+  function openSheet() {
+    var W = st.W, H = st.H;
+    var restX = Math.round(W * 0.67), restBottom = Math.round(H * 0.815);
+    var cssW = window.innerWidth, cssH = window.innerHeight;
+    var sx = (restX - 14) * st.pxW - cssW / 2;
+    var sy = (restBottom - 13) * st.pxH - cssH / 2;
+    sheet.style.setProperty('--sx', sx.toFixed(1) + 'px');
+    sheet.style.setProperty('--sy', sy.toFixed(1) + 'px');
+    sheet.classList.remove('open');
+    sheet.classList.add('show');
+    void sheet.offsetWidth;
+    requestAnimationFrame(function () {
+      sheet.classList.add('open');
+    });
+    veil.classList.add('on');
+    setTimeout(startTyping, 1100);
+  }
+
+  function buildLetter() {
+    bodyEl.innerHTML = '';
+    tSpans = [];
+    for (var i = 0; i < PARAS.length; i++) {
+      var p = document.createElement('p');
+      var sp = document.createElement('span');
+      p.appendChild(sp);
+      bodyEl.appendChild(p);
+      tSpans.push({ p: p, span: sp, text: PARAS[i] });
+    }
+    caret = document.createElement('span');
+    caret.className = 'caret';
+    caret.setAttribute('aria-hidden', 'true');
+  }
+
+  var pi = 0, ci = 0, waitTicks = 0;
+
+  function startTyping() {
+    if (B.state !== 'popping' || !sheetUp) return;
+    buildLetter();
+    pi = 0; ci = 0; waitTicks = 0;
+    typing = true;
+    revealAll = false;
+    tSpans[0].p.appendChild(caret);
+    if (typer) clearInterval(typer);
+    typer = setInterval(typeTick, 16);
+  }
+
+  function typeTick() {
+    if (waitTicks > 0) { waitTicks--; return; }
+    if (pi >= tSpans.length) { finishTyping(); return; }
+    var cur = tSpans[pi];
+    if (ci < cur.text.length) {
+      cur.span.textContent += cur.text.charAt(ci);
+      ci++;
+      if (ci >= cur.text.length) {
+        pi++; ci = 0;
+        waitTicks = 14;
+        if (pi < tSpans.length) {
+          tSpans[pi].p.appendChild(caret);
+        } else if (caret.parentNode) {
+          caret.parentNode.removeChild(caret);
+        }
+      }
+    } else {
+      finishTyping();
+    }
+  }
+
+  function finishTyping() {
+    typing = false;
+    if (typer) { clearInterval(typer); typer = null; }
+    if (caret && caret.parentNode) caret.parentNode.removeChild(caret);
+    closeBtn.classList.add('on');
+    revealAll = true;
+  }
+
+  function finishNow() {
+    if (!typing) return;
+    for (var i = 0; i < tSpans.length; i++) tSpans[i].span.textContent = tSpans[i].text;
+    finishTyping();
+  }
+
+  function closeSheet() {
+    if (closing || B.state !== 'popping') return;
+    closing = true;
+    typing = false;
+    if (typer) { clearInterval(typer); typer = null; }
+    if (caret && caret.parentNode) caret.parentNode.removeChild(caret);
+    closeBtn.classList.remove('on');
+    veil.classList.remove('on');
+    sheet.classList.remove('open');
+    revealAll = false;
+    setTimeout(function () {
+      sheet.classList.remove('show');
+      closing = false;
+      B.state = 'settled';
+      B.popT = 0;
+      cork = null;
+      sparkles = [];
+      hint.hidden = false;
+    }, 1000);
+  }
+
+  /* ---------------- events ---------------- */
+  canvas.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    startPop();
+  });
+  hint.addEventListener('click', function () {
+    startPop();
+  });
+  paper.addEventListener('click', function () {
+    if (typing) finishNow();
+  });
+  closeBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    closeSheet();
+  });
+  veil.addEventListener('click', function () {
+    if (revealAll) closeSheet();
+  });
+  window.addEventListener('resize', function () {
+    resize();
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+  }
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+
+  /* ---------------- go ---------------- */
+  resize();
+  requestAnimationFrame(frame);
+  // expose a tiny hook for quick checks
+  window.__bottle = {
+    state: function () { return { state: B.state, typing: typing, revealed: revealAll }; },
+    skip: function () {
+      if (B.state === 'washing') { B.t = 3.0; }
+    }
+  };
+})();
+</script>
+</body>
+</html>
