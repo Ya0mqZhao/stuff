@@ -215,7 +215,9 @@
   ];
 
   var canvas = document.getElementById('scene');
-  var ctx = canvas.getContext('2d');
+  var view = canvas.getContext('2d');
+  var sceneCv = document.createElement('canvas');
+  var ctx = sceneCv.getContext('2d');
   var hint = document.getElementById('hint');
   var veil = document.getElementById('veil');
   var sheet = document.getElementById('sheet');
@@ -247,9 +249,11 @@
   var now = 0, lastDraw = -1;
   var st = {
     W: 120, H: 260, pxW: 3, pxH: 3,
-    stars: [], grains: [], ripples: [], prints: [], starfish: [], shellA: [], shellB: []
+    stars: [], grains: [], ripples: [], prints: [], starfish: [], shellA: [], shellB: [], backdrop: []
   };
-  var B = { state: 'washing', t: 0, popT: 0 };
+  var INTRO_HOLD = 0.7, INTRO_ZOOM = 1.5, ARRIVE = 2.6;
+  var intro = { t: 0, done: false };
+  var B = { state: 'pre', t: 0, popT: 0 };
   var splashT = -10;
   var cork = null, sparkles = [];
   var popped = false, sheetUp = false, closing = false;
@@ -262,6 +266,9 @@
     var H = Math.max(120, Math.ceil(cssH / S));
     canvas.width = W;
     canvas.height = H;
+    sceneCv.width = W;
+    sceneCv.height = H;
+    view.imageSmoothingEnabled = false;
     ctx.imageSmoothingEnabled = false;
     st.W = W; st.H = H;
     st.pxW = cssW / W; st.pxH = cssH / H;
@@ -309,14 +316,23 @@
       });
     }
 
+    // your own footprints: start at your feet and lead ahead to the water
     st.prints = [];
-    for (i = 0; i < 7; i++) {
-      var p = i / 6;
+    var PN = 9;
+    for (i = 0; i < PN; i++) {
+      var pp = i / (PN - 1);
+      var side = i % 2 === 0 ? 1 : -1;
       st.prints.push({
-        x: Math.round(W * (0.10 + 0.40 * p) + 2.2 * Math.sin(p * 3.1)),
-        y: Math.round(H * (0.965 - 0.075 * p) + 0.8 * Math.sin(p * 5)),
-        side: i % 2 === 0 ? 1 : -1
+        x: Math.round(W * (0.46 + 0.13 * pp + 0.02 * Math.sin(pp * 3.0)) + (3.4 - 2.4 * pp) * side),
+        y: Math.round(H * (0.988 - 0.178 * Math.pow(pp, 0.95))),
+        side: side,
+        s: pp
       });
+    }
+
+    st.backdrop = [];
+    for (i = 0; i < Math.round(W * H / 260); i++) {
+      st.backdrop.push({ x: Math.floor(rnd() * W), y: Math.floor(rnd() * H), a: 0.12 + rnd() * 0.42 });
     }
 
     st.starfish = makeStarfish();
@@ -449,8 +465,11 @@
     var W = st.W, H = st.H;
     var restX = Math.round(W * 0.67), restBottom = Math.round(H * 0.815);
     var horizon = Math.round(H * 0.47);
+    if (B.state === 'pre') {
+      return { cx: W + 20, bottom: horizon + 30, angle: 0, restX: restX, restBottom: restBottom, p: 0 };
+    }
     if (B.state === 'washing') {
-      var p = clamp(B.t / 3.0, 0, 1);
+      var p = clamp(B.t / ARRIVE, 0, 1);
       var e = 1 - Math.pow(1 - p, 2.2);
       var x = lerp(W + 9, restX, e);
       var y = lerp(horizon + 30, restBottom, e);
@@ -532,7 +551,7 @@
     for (x = 0; x < W; x++) {
       var yy = sandBase + roll + 2.0 * Math.sin(x * 0.085 + t * 1.35) + 1.1 * Math.sin(x * 0.21 - t * 1.9);
       wl[x] = Math.max(horizon + 4, Math.round(yy));
-      var b = Math.round(sandBase + 9 + roll * 0.85 + 1.2 * Math.sin(x * 0.05 + 0.8));
+      var b = Math.round(sandBase + 13 + roll * 0.85 + 1.2 * Math.sin(x * 0.05 + 0.8));
       if (b < wl[x] + 2) b = wl[x] + 2;
       wb[x] = Math.min(H - 2, b);
     }
@@ -610,15 +629,23 @@
       if (gr.big) ctx.fillRect(gr.x + 1, gy, 1, 1);
     }
 
-    // footprints trail in the sand
+    // your own footprints, leading ahead from your feet to the water
     for (i = 0; i < st.prints.length; i++) {
       var fp = st.prints[i];
-      if (fp.y <= wb[clamp(fp.x, 0, W - 1)] + 2 || fp.y >= H - 1) continue;
-      ctx.fillStyle = '#090807';
-      ctx.fillRect(fp.x - 1, fp.y, 3, 2);
-      ctx.fillRect(fp.x - 1 + (fp.side > 0 ? 1 : 0), fp.y - 1, 2, 1);
-      ctx.fillStyle = '#2c241e';
-      ctx.fillRect(fp.x - 1, fp.y + 1, 3, 1);
+      if (fp.y >= H - 1 || fp.y <= 4) continue;
+      if (fp.s < 0.5) {
+        ctx.fillStyle = '#0a0807';
+        ctx.fillRect(fp.x - 2, fp.y, 4, 2);
+        ctx.fillRect(fp.x - 1, fp.y - 1, 3, 1);
+        ctx.fillStyle = '#352b22';
+        ctx.fillRect(fp.x - 2, fp.y + 2, 3, 1);
+      } else {
+        ctx.fillStyle = '#0b0908';
+        ctx.fillRect(fp.x - 1, fp.y, 3, 2);
+        ctx.fillRect(fp.x - 1 + (fp.side > 0 ? 1 : 0), fp.y - 1, 2, 1);
+        ctx.fillStyle = '#30271f';
+        ctx.fillRect(fp.x - 1, fp.y + 2, 2, 1);
+      }
     }
 
     // starfish + shells
@@ -633,7 +660,7 @@
       ctx.fillRect(sfx + st.starfish[i].dx, sfy + st.starfish[i].dy, 1, 1);
     }
     drawBits(st.shellA, Math.round(W * 0.86) - 2, Math.round(H * 0.885));
-    drawBits(st.shellB, Math.round(W * 0.77) - 2, Math.round(H * 0.945));
+    drawBits(st.shellB, Math.round(W * 0.78) - 2, Math.round(H * 0.945));
 
     // moonlight reflection on water and wet sand
     for (y = horizon + 1; y < H - 1; y++) {
@@ -746,9 +773,17 @@
   /* ---------------- update loop ---------------- */
   function update(dt) {
     now += dt;
-    if (B.state === 'washing') {
+    if (!intro.done) {
+      intro.t += dt;
+      if (intro.t >= INTRO_HOLD + INTRO_ZOOM) {
+        intro.done = true;
+        intro.t = INTRO_HOLD + INTRO_ZOOM;
+        B.state = 'washing';
+        B.t = 0;
+      }
+    } else if (B.state === 'washing') {
       B.t += dt;
-      if (B.t >= 3.0) {
+      if (B.t >= ARRIVE) {
         B.state = 'settled';
         B.t = 0;
         splashT = now;
@@ -805,6 +840,38 @@
     }
   }
 
+  function compose() {
+    var W = st.W, H = st.H, i;
+    if (intro.done) {
+      view.drawImage(sceneCv, 0, 0);
+      return;
+    }
+    // opening shot: the whole beach as a small far picture, then step in
+    var k = clamp((intro.t - INTRO_HOLD) / INTRO_ZOOM, 0, 1);
+    var e = 1 - (1 - k) * (1 - k);
+    var step = Math.round(e * 9);
+    var s0 = 0.36;
+    var s = s0 * Math.pow(1 / s0, step / 9);
+    var dw = Math.max(8, Math.round(W * s)), dh = Math.max(8, Math.round(H * s));
+    var dx = Math.round((W - dw) / 2), dy = Math.round((H - dh) / 2);
+    view.fillStyle = '#04060f';
+    view.fillRect(0, 0, W, H);
+    for (i = 0; i < st.backdrop.length; i++) {
+      var bs = st.backdrop[i];
+      view.fillStyle = 'rgba(190,204,236,' + bs.a.toFixed(2) + ')';
+      view.fillRect(bs.x, bs.y, 1, 1);
+    }
+    if (step < 9) {
+      view.fillStyle = '#1c2a4e';
+      view.fillRect(dx - 2, dy - 2, dw + 4, dh + 4);
+      view.fillStyle = '#080c1a';
+      view.fillRect(dx - 1, dy - 1, dw + 2, dh + 2);
+      view.fillStyle = 'rgba(0,0,0,0.5)';
+      view.fillRect(dx - 2, dy + dh + 2, dw + 4, 2);
+    }
+    view.drawImage(sceneCv, dx, dy, dw, dh);
+  }
+
   function frame(ts) {
     requestAnimationFrame(frame);
     if (lastDraw < 0) lastDraw = ts - 33;
@@ -813,6 +880,7 @@
     lastDraw = ts;
     update(Math.min(0.05, gap / 1000));
     draw();
+    compose();
   }
 
   /* ---------------- letter interaction ---------------- */
@@ -962,9 +1030,17 @@
   requestAnimationFrame(frame);
   // expose a tiny hook for quick checks
   window.__bottle = {
-    state: function () { return { state: B.state, typing: typing, revealed: revealAll }; },
+    state: function () {
+      return {
+        phase: intro.done ? B.state : 'intro',
+        introT: Math.round(intro.t * 100) / 100,
+        typing: typing,
+        revealed: revealAll
+      };
+    },
     skip: function () {
-      if (B.state === 'washing') { B.t = 3.0; }
+      if (!intro.done) { intro.t = INTRO_HOLD + INTRO_ZOOM - 0.01; }
+      if (B.state === 'washing') { B.t = ARRIVE; }
     }
   };
 })();
