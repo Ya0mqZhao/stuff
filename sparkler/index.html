@@ -115,18 +115,17 @@
     "'": ['00100', '00100', '00000', '00000', '00000', '00000', '00000'],
     ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000']
   };
-  var MSG_SCALE = 2;
+  var MSG_SCALE = 1;
   var LINES = [
-    "I'll love",
-    'you for',
-    'every',
-    'single',
-    'new year,',
-    'happy',
-    '2027'
+    "I'll love you for",
+    'every single new',
+    'year, happy 2027'
   ];
-  var MSG_TOP = 0.09;  // top of the message, as a share of screen height
-  var MSG_STEP = 21;   // one 7-row line at scale 2 plus a 7px gap
+  var MSG_TOP = 0.14;       // top of the message, as a share of screen height
+  var MSG_STEP = 11;        // one 7-row line at scale 1 plus a 4px gap
+  var TYPE_DELAY = 0.042;   // seconds per character
+  var SPACE_PAUSE = 0.12;   // extra pause at each space
+  var typeDoneAt = 0;       // time when the last character appears
 
   // ---------- helpers ----------
   function mulberry32(a) {
@@ -183,6 +182,7 @@
 
     // Message layout: each line is short enough to fit the phone screen.
     messageChars = [];
+    typeDoneAt = 0;
     for (var li = 0; li < LINES.length; li++) {
       layoutLine(LINES[li], Math.round(H * MSG_TOP) + li * MSG_STEP);
     }
@@ -197,17 +197,10 @@
 
   function layoutLine(text, top) {
     var left = Math.round(W / 2 - lineWidth(text) / 2);
-    var cx = left;
     for (var i = 0; i < text.length; i++) {
-      var g = GLYPHS[text[i]] || GLYPHS[' '];
-      var dots = [];
-      for (var r = 0; r < 7; r++) {
-        for (var c = 0; c < 5; c++) {
-          if (g[r].charAt(c) === '1') dots.push(c * MSG_SCALE, r * MSG_SCALE);
-        }
-      }
-      messageChars.push({ x: cx, y: top, dots: dots });
-      cx += 6 * MSG_SCALE;
+      var ch = text[i];
+      messageChars.push({ ch: ch, x: left + i * 6 * MSG_SCALE, y: top, at: typeDoneAt });
+      typeDoneAt += TYPE_DELAY + (ch === ' ' ? SPACE_PAUSE : 0);
     }
   }
 
@@ -522,12 +515,12 @@
     if (!messageVisible) return;
     var age = now - messageBorn;
     var s = MSG_SCALE;
-    var off = 2;
+    var off = 1;
 
     // small pixel sparkles in the empty side margins around the message
     var top0 = Math.round(H * MSG_TOP);
     var bot0 = top0 + (LINES.length - 1) * MSG_STEP + 7 * s;
-    var sp = [[4, top0 + 2], [W - 5, top0 + 26], [4, top0 + 68], [W - 5, top0 + 100], [6, bot0 + 6]];
+    var sp = [[5, top0 + 1], [W - 6, top0 + 10], [5, top0 + 24], [W - 6, bot0 - 8], [7, bot0 + 5]];
     for (var i = 0; i < sp.length; i++) {
       var on = ((now * 2.2 + i * 0.73) % 1) < 0.55;
       if (on) {
@@ -537,14 +530,26 @@
       }
     }
 
-    for (var li = 0; li < LINES.length; li++) {
-      if (li > 0 && age < li * 0.09) continue;
-      var text = LINES[li];
-      var top = top0 + li * MSG_STEP;
-      var left = Math.round(W / 2 - lineWidth(text) / 2);
+    // typewriter: show each character once its time has come
+    var cursor = null;
+    for (var i = 0; i < messageChars.length; i++) {
+      var m = messageChars[i];
+      if (m.at > age) break;
+      if (m.ch === ' ') continue;
       // hard pixel drop shadow for readability
-      drawString(text, left + off, top + off, C_SHADOW);
-      drawString(text, left, top, C_TEXT);
+      drawString(m.ch, m.x + off, m.y + off, C_SHADOW);
+      drawString(m.ch, m.x, m.y, C_TEXT);
+    }
+
+    // blinking pixel cursor at the next character while typing
+    if (age < typeDoneAt) {
+      for (var j = 0; j < messageChars.length; j++) {
+        var n = messageChars[j];
+        if (n.at > age) { cursor = n; break; }
+      }
+      if (cursor && cursor.ch !== ' ' && ((now * 3) % 1) < 0.6) {
+        rect(cursor.x - 2, cursor.y, 1, 7, C_PALE);
+      }
     }
   }
 
