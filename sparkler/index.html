@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0a0c1c">
-<title>sparkler</title>
+<title>sparkler — happy 2027</title>
 <link rel="icon" href="data:,">
 <style>
   html, body {
@@ -100,11 +100,33 @@
     t: ['00100', '00100', '11111', '00100', '00100', '00100', '00011'],
     a: ['01110', '00001', '00001', '01111', '10001', '10001', '01111'],
     r: ['10110', '11001', '10000', '10000', '10000', '10000', '10000'],
+    I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+    i: ['00100', '00000', '00100', '00100', '00100', '00100', '00100'],
+    l: ['00100', '00100', '00100', '00100', '00100', '00100', '01110'],
+    v: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+    f: ['00110', '01001', '01000', '11110', '01000', '01000', '01000'],
+    g: ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
+    h: ['10000', '10000', '11110', '10001', '10001', '10001', '10001'],
+    p: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+    0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+    7: ['11111', '00001', '00010', '00100', '00100', '00100', '00100'],
+    ',': ['00000', '00000', '00000', '00000', '00000', '00100', '01000'],
+    "'": ['00100', '00100', '00000', '00000', '00000', '00000', '00000'],
     ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000']
   };
   var MSG_SCALE = 2;
-  var LINE1 = 'see you';
-  var LINE2 = 'next year';
+  var LINES = [
+    "I'll love",
+    'you for',
+    'every',
+    'single',
+    'new year,',
+    'happy',
+    '2027'
+  ];
+  var MSG_TOP = 0.09;  // top of the message, as a share of screen height
+  var MSG_STEP = 21;   // one 7-row line at scale 2 plus a 7px gap
 
   // ---------- helpers ----------
   function mulberry32(a) {
@@ -159,10 +181,11 @@
       x += bw;
     }
 
-    // Message layout.
+    // Message layout: each line is short enough to fit the phone screen.
     messageChars = [];
-    layoutLine(LINE1, Math.round(H * 0.30));
-    layoutLine(LINE2, Math.round(H * 0.30) + 7 * MSG_SCALE + 9);
+    for (var li = 0; li < LINES.length; li++) {
+      layoutLine(LINES[li], Math.round(H * MSG_TOP) + li * MSG_STEP);
+    }
 
     trail.clear();
     sparks.length = 0;
@@ -183,7 +206,7 @@
           if (g[r].charAt(c) === '1') dots.push(c * MSG_SCALE, r * MSG_SCALE);
         }
       }
-      messageChars.push({ x: cx, y: top, dots: dots, line: text === LINE2 ? 1 : 0 });
+      messageChars.push({ x: cx, y: top, dots: dots });
       cx += 6 * MSG_SCALE;
     }
   }
@@ -501,22 +524,23 @@
     var s = MSG_SCALE;
     var off = 2;
 
-    // small pixel sparkles around the message
-    var sp = [[10, 0.30], [W - 12, 0.34], [15, 0.50], [W - 17, 0.46], [W - 10, 0.56]];
+    // small pixel sparkles in the empty side margins around the message
+    var top0 = Math.round(H * MSG_TOP);
+    var bot0 = top0 + (LINES.length - 1) * MSG_STEP + 7 * s;
+    var sp = [[4, top0 + 2], [W - 5, top0 + 26], [4, top0 + 68], [W - 5, top0 + 100], [6, bot0 + 6]];
     for (var i = 0; i < sp.length; i++) {
       var on = ((now * 2.2 + i * 0.73) % 1) < 0.55;
       if (on) {
-        var sx = Math.round(sp[i][0]), sy = Math.round(H * sp[i][1]);
+        var sx = sp[i][0], sy = sp[i][1];
         px(sx, sy, C_PALE);
         if (i < 2) { px(sx - 1, sy, C_GOLD); px(sx + 1, sy, C_GOLD); px(sx, sy - 1, C_GOLD); px(sx, sy + 1, C_GOLD); }
       }
     }
 
-    var lines = [LINE1, LINE2];
-    for (var li = 0; li < 2; li++) {
-      if (li === 1 && age < 0.16) continue;
-      var text = lines[li];
-      var top = Math.round(H * 0.30) + li * (7 * s + 9);
+    for (var li = 0; li < LINES.length; li++) {
+      if (li > 0 && age < li * 0.09) continue;
+      var text = LINES[li];
+      var top = top0 + li * MSG_STEP;
       var left = Math.round(W / 2 - lineWidth(text) / 2);
       // hard pixel drop shadow for readability
       drawString(text, left + off, top + off, C_SHADOW);
