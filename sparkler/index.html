@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0c1c">
+<title>sparkler — see you next year</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #0a0c1c;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body { position: fixed; inset: 0; }
+  #c {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #0a0c1c;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A pixel sparkler at night. Drag to write with light, lift to see a message."></canvas>
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d', { alpha: false });
+
+  // Logical pixel grid. Each logical pixel becomes a sharp square on screen.
+  var W = 130, H = 281;
+  var tipX = 65, stickTop = H - 62, tipY = stickTop - 4;
+  var groundBase = H - 16;
+
+  // Flat palette (no gradients, no blur).
+  var SKY = '#0a0c1c';
+  var SKY_BAND = '#0d1024';
+  var HILL_FAR = '#111430';
+  var HILL_NEAR = '#0b0d1e';
+  var GROUND = '#06070f';
+  var STICK_D = '#6b5334';
+  var STICK_M = '#9a7a4a';
+  var STICK_L = '#c7a367';
+  var EMBER = '#3d2c1a';
+  var C_WHITE = '#fffbe8';
+  var C_PALE = '#fff09a';
+  var C_YELLOW = '#ffd95a';
+  var C_GOLD = '#ffb43c';
+  var C_ORANGE = '#ff8a2a';
+  var C_RED = '#d2552a';
+  var C_EMBER = '#8a3220';
+  var C_TEXT = '#fff4d2';
+  var C_SHADOW = '#160c20';
+
+  var trail = new Map();   // "x,y" -> pixel
+  var sparks = [];         // short-lived embers
+  var stars = [];
+  var hillsFar = [];
+  var hillsNear = [];
+  var messageChars = [];
+
+  var drawing = false;
+  var ptrId = null;
+  var lastX = 0, lastY = 0;
+
+  var messageVisible = false;
+  var messageBorn = 0;
+  var pendingMsg = false;
+  var messageAt = 0;
+
+  var now = 0, lastT = 0, frame = 0, emitAcc = 0;
+
+  // ---------- tiny 5x7 pixel font ----------
+  var GLYPHS = {
+    s: ['01110', '10000', '10000', '01110', '00001', '00001', '01110'],
+    e: ['01110', '10001', '11111', '10000', '10000', '10001', '01110'],
+    y: ['10001', '10001', '10001', '01111', '00001', '00001', '01110'],
+    o: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+    u: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+    n: ['11110', '10001', '10001', '10001', '10001', '10001', '10001'],
+    x: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+    t: ['00100', '00100', '11111', '00100', '00100', '00100', '00011'],
+    a: ['01110', '00001', '00001', '01111', '10001', '10001', '01111'],
+    r: ['10110', '11001', '10000', '10000', '10000', '10000', '10000'],
+    ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000']
+  };
+  var MSG_SCALE = 2;
+  var LINE1 = 'see you';
+  var LINE2 = 'next year';
+
+  // ---------- helpers ----------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function layout() {
+    var vw = window.innerWidth || 390;
+    var vh = window.innerHeight || 844;
+    H = Math.max(120, Math.round(W * vh / vw));
+    canvas.width = W;
+    canvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+
+    tipX = Math.floor(W / 2);
+    stickTop = H - Math.min(64, Math.max(48, Math.round(H * 0.22)));
+    tipY = stickTop - 4;
+    groundBase = H - 16;
+
+    var rnd = mulberry32(20261231);
+    var i;
+
+    // Stars: a few small fixed pixels high in the sky.
+    stars = [];
+    for (i = 0; i < 24; i++) {
+      stars.push({
+        x: 2 + Math.floor(rnd() * (W - 4)),
+        y: 3 + Math.floor(rnd() * Math.max(20, Math.round(H * 0.62))),
+        dim: rnd() < 0.55 ? '#333d66' : '#4b5a8a',
+        bright: rnd() < 0.3 ? '#e4ebff' : '#9fb0e2',
+        rate: 0.35 + rnd() * 1.1,
+        phase: rnd() * 20,
+        big: i < 4
+      });
+    }
+
+    // Low dark ground: flat stepped silhouettes.
+    hillsFar = [];
+    hillsNear = [];
+    var x = 0;
+    while (x < W) {
+      var bw = 5 + Math.floor(rnd() * 8);
+      var fh = 5 + Math.floor(rnd() * 7);
+      var nh = 2 + Math.floor(rnd() * 5);
+      hillsFar.push({ x: x, w: Math.min(bw, W - x), h: fh });
+      hillsNear.push({ x: x, w: Math.min(bw + 2, W - x), h: nh });
+      x += bw;
+    }
+
+    // Message layout.
+    messageChars = [];
+    layoutLine(LINE1, Math.round(H * 0.30));
+    layoutLine(LINE2, Math.round(H * 0.30) + 7 * MSG_SCALE + 9);
+
+    trail.clear();
+    sparks.length = 0;
+  }
+
+  function lineWidth(text) {
+    return text.length * 6 * MSG_SCALE - MSG_SCALE;
+  }
+
+  function layoutLine(text, top) {
+    var left = Math.round(W / 2 - lineWidth(text) / 2);
+    var cx = left;
+    for (var i = 0; i < text.length; i++) {
+      var g = GLYPHS[text[i]] || GLYPHS[' '];
+      var dots = [];
+      for (var r = 0; r < 7; r++) {
+        for (var c = 0; c < 5; c++) {
+          if (g[r].charAt(c) === '1') dots.push(c * MSG_SCALE, r * MSG_SCALE);
+        }
+      }
+      messageChars.push({ x: cx, y: top, dots: dots, line: text === LINE2 ? 1 : 0 });
+      cx += 6 * MSG_SCALE;
+    }
+  }
+
+  // ---------- pixel primitives ----------
+  function px(x, y, color) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x | 0, y | 0, 1, 1);
+  }
+
+  function rect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x | 0, y | 0, w | 0, h | 0);
+  }
+
+  // ---------- sparkler tip ----------
+  function spawnSpark(x, y, vx, vy, life, grav) {
+    if (sparks.length > 700) sparks.shift();
+    sparks.push({
+      x: x, y: y, vx: vx, vy: vy,
+      age: 0, life: life, grav: grav,
+      seed: Math.random(),
+      big: Math.random() < 0.18
+    });
+  }
+
+  function emitTipSparks(dt) {
+    emitAcc += dt * 78;
+    while (emitAcc >= 1) {
+      emitAcc -= 1;
+      var ang = (Math.random() - 0.5) * 2.6; // mostly upward fan
+      var sp = 10 + Math.random() * 42;
+      spawnSpark(
+        tipX + (Math.random() * 3 - 1),
+        tipY - 1 + (Math.random() * 2 - 1),
+        Math.sin(ang) * sp,
+        -Math.abs(Math.cos(ang)) * sp + 4,
+        0.22 + Math.random() * 0.55,
+        62
+      );
+    }
+  }
+
+  function drawStick() {
+    var h = H - stickTop;
+    rect(tipX - 1, stickTop, 3, h, STICK_D);
+    rect(tipX - 1, stickTop, 2, h, STICK_M);
+    rect(tipX - 1, stickTop, 1, h, STICK_L);
+    // dark wrapped band just under the head
+    rect(tipX - 1, stickTop, 3, 3, EMBER);
+    px(tipX - 1, stickTop + 2, STICK_M);
+  }
+
+  function drawTip() {
+    var f = Math.floor(now * 18) % 4;
+    var x = tipX, y = tipY;
+
+    // sparse flat halo pixels that flicker
+    var haloOffsets = [[-3, 0], [3, 0], [0, -4], [-2, -2], [2, -2], [-2, 2], [2, 2]];
+    for (var i = 0; i < haloOffsets.length; i++) {
+      if (((i + f * 3) % 5) < 2) {
+        px(x + haloOffsets[i][0], y + haloOffsets[i][1], i % 2 ? C_EMBER : C_RED);
+      }
+    }
+
+    // glowing head
+    rect(x - 1, y - 1, 3, 4, C_ORANGE);
+    rect(x - 1, y - 2, 3, 2, C_GOLD);
+    rect(x - 1, y, 3, 2, C_YELLOW);
+    rect(x, y - 2, 1, 4, C_WHITE);
+
+    // flickering cross spikes
+    var arm = f === 0 ? 3 : (f === 1 ? 2 : (f === 2 ? 3 : 2));
+    px(x - 2, y, f % 2 ? C_GOLD : C_YELLOW);
+    px(x + 2, y, f % 2 ? C_YELLOW : C_GOLD);
+    px(x, y - 3, C_YELLOW);
+    if (arm === 3) {
+      px(x - 3, y - 1, C_ORANGE);
+      px(x + 3, y + 1, C_ORANGE);
+    }
+  }
+
+  // ---------- trail ----------
+  function trailLife() { return 2.8; }
+
+  function putTrail(x, y, born, life, seed) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    trail.set(x + ',' + y, { x: x, y: y, born: born, life: life, seed: seed });
+    if (trail.size > 1400) {
+      trail.delete(trail.keys().next().value);
+    }
+  }
+
+  function addTrailPoint(x, y) {
+    putTrail(x, y, now, trailLife(), Math.random());
+    // slightly thicker glowing core
+    if (Math.random() < 0.42) {
+      var dx = Math.random() < 0.5 ? 1 : 0;
+      var dy = Math.random() < 0.5 ? 1 : 0;
+      if (dx === 0 && dy === 0) dx = 1;
+      putTrail(Math.round(x) + dx, Math.round(y) + dy, now, trailLife() * 0.8, Math.random());
+    }
+    // a few sparks drop off the line
+    if (Math.random() < 0.2) {
+      spawnSpark(
+        Math.round(x), Math.round(y),
+        (Math.random() - 0.5) * 12,
+        6 + Math.random() * 16,
+        0.5 + Math.random() * 0.5,
+        52
+      );
+    }
+  }
+
+  function drawTrailSeg(x0, y0, x1, y1) {
+    var dx = x1 - x0, dy = y1 - y0;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var steps = Math.max(1, Math.min(140, Math.floor(dist * 1.6)));
+    for (var i = 1; i <= steps; i++) {
+      var t = i / steps;
+      var jx = (Math.random() - 0.5) * 0.7;
+      var jy = (Math.random() - 0.5) * 0.7;
+      addTrailPoint(Math.round(x0 + dx * t + jx), Math.round(y0 + dy * t + jy));
+    }
+  }
+
+  function finishDrawing() {
+    pendingMsg = true;
+    messageAt = now + 0.42;
+    // the trail burns out quickly: short life, a handful of embers jump off
+    trail.forEach(function (p) {
+      p.life = 0.28 + Math.random() * 0.38;
+      p.born = now - Math.random() * 0.08;
+      if (Math.random() < 0.16) {
+        spawnSpark(
+          p.x, p.y,
+          (Math.random() - 0.5) * 12,
+          -6 - Math.random() * 22,
+          0.45 + Math.random() * 0.55,
+          58
+        );
+      }
+    });
+  }
+
+  function clearTrail() {
+    trail.clear();
+    for (var i = sparks.length - 1; i >= 0; i--) {
+      // keep only fresh tip sparks; drop trail embers
+      if (sparks[i].kind === 'trail') sparks.splice(i, 1);
+    }
+  }
+
+  // ---------- input ----------
+  function toGrid(e) {
+    var r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) / Math.max(1, r.width) * W,
+      y: (e.clientY - r.top) / Math.max(1, r.height) * H
+    };
+  }
+
+  function onDown(e) {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    if (messageVisible) {
+      // tap again: clear the message and the old trail, so the next touch writes
+      messageVisible = false;
+      pendingMsg = false;
+      clearTrail();
+      return;
+    }
+    if (pendingMsg) {
+      pendingMsg = false;
+      clearTrail();
+    }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    drawing = true;
+    ptrId = e.pointerId;
+    var p = toGrid(e);
+    lastX = p.x; lastY = p.y;
+    addTrailPoint(p.x, p.y);
+  }
+
+  function onMove(e) {
+    if (!drawing || e.pointerId !== ptrId) return;
+    e.preventDefault();
+    var p = toGrid(e);
+    drawTrailSeg(lastX, lastY, p.x, p.y);
+    lastX = p.x; lastY = p.y;
+  }
+
+  function onUp(e) {
+    if (!drawing || e.pointerId !== ptrId) return;
+    e.preventDefault();
+    drawing = false;
+    ptrId = null;
+    finishDrawing();
+  }
+
+  canvas.addEventListener('pointerdown', onDown, { passive: false });
+  canvas.addEventListener('pointermove', onMove, { passive: false });
+  canvas.addEventListener('pointerup', onUp, { passive: false });
+  canvas.addEventListener('pointercancel', onUp, { passive: false });
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 60); });
+
+  // ---------- drawing ----------
+  function drawSky() {
+    rect(0, 0, W, H, SKY);
+    // flat stepped sky bands near the horizon
+    rect(0, groundBase - 26, W, 26, SKY_BAND);
+  }
+
+  function drawStars() {
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var ph = (now * s.rate + s.phase) % 7;
+      var lit = ph < 1.1;
+      var col = lit ? s.bright : s.dim;
+      if (s.big && ph > 5.6) {
+        // four-point pixel twinkle
+        px(s.x - 1, s.y, s.dim);
+        px(s.x + 1, s.y, s.dim);
+        px(s.x, s.y - 1, s.dim);
+        px(s.x, s.y + 1, s.dim);
+        px(s.x, s.y, s.bright);
+      } else {
+        px(s.x, s.y, col);
+      }
+    }
+  }
+
+  function drawGround() {
+    var i, h;
+    for (i = 0; i < hillsFar.length; i++) {
+      h = hillsFar[i];
+      rect(h.x, groundBase - h.h, h.w, h.h, HILL_FAR);
+    }
+    rect(0, groundBase, W, H - groundBase, HILL_NEAR);
+    for (i = 0; i < hillsNear.length; i++) {
+      h = hillsNear[i];
+      rect(h.x, groundBase - h.h, h.w, h.h, HILL_NEAR);
+    }
+    rect(0, H - 7, W, 7, GROUND);
+    // a few single ground pixels as a low dark edge
+    for (i = 4; i < W; i += 13) px(i, H - 9, HILL_FAR);
+  }
+
+  function drawTrail() {
+    var dead = [];
+    trail.forEach(function (p) {
+      var f = (now - p.born) / p.life;
+      if (f >= 1) { dead.push(p.x + ',' + p.y); return; }
+      var col;
+      if (f < 0.14) col = C_WHITE;
+      else if (f < 0.34) col = C_PALE;
+      else if (f < 0.54) col = C_YELLOW;
+      else if (f < 0.72) col = C_GOLD;
+      else if (f < 0.87) {
+        if (((frame + Math.floor(p.seed * 97)) & 1) === 0) return;
+        col = C_ORANGE;
+      } else {
+        if (((frame + Math.floor(p.seed * 97)) & 3) !== 0) return;
+        col = C_RED;
+      }
+      px(p.x, p.y, col);
+    });
+    for (var i = 0; i < dead.length; i++) trail.delete(dead[i]);
+  }
+
+  function drawSparks(dt) {
+    for (var i = sparks.length - 1; i >= 0; i--) {
+      var s = sparks[i];
+      s.age += dt;
+      if (s.age >= s.life) { sparks.splice(i, 1); continue; }
+      s.vy += s.grav * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      var f = s.age / s.life;
+      var col;
+      if (f < 0.28) col = C_WHITE;
+      else if (f < 0.55) col = C_YELLOW;
+      else if (f < 0.8) col = C_GOLD;
+      else col = C_ORANGE;
+      var x = Math.round(s.x), y = Math.round(s.y);
+      px(x, y, col);
+      if (s.big && f < 0.55) {
+        px(x - 1, y, C_ORANGE);
+        px(x + 1, y, C_ORANGE);
+      }
+    }
+  }
+
+  function drawString(text, x, y, color) {
+    for (var i = 0; i < text.length; i++) {
+      var g = GLYPHS[text[i]] || GLYPHS[' '];
+      var gx = x + i * 6 * MSG_SCALE;
+      for (var r = 0; r < 7; r++) {
+        for (var c = 0; c < 5; c++) {
+          if (g[r].charAt(c) === '1') {
+            rect(gx + c * MSG_SCALE, y + r * MSG_SCALE, MSG_SCALE, MSG_SCALE, color);
+          }
+        }
+      }
+    }
+  }
+
+  function drawMessage() {
+    if (!messageVisible) return;
+    var age = now - messageBorn;
+    var s = MSG_SCALE;
+    var off = 2;
+
+    // small pixel sparkles around the message
+    var sp = [[10, 0.30], [W - 12, 0.34], [15, 0.50], [W - 17, 0.46], [W - 10, 0.56]];
+    for (var i = 0; i < sp.length; i++) {
+      var on = ((now * 2.2 + i * 0.73) % 1) < 0.55;
+      if (on) {
+        var sx = Math.round(sp[i][0]), sy = Math.round(H * sp[i][1]);
+        px(sx, sy, C_PALE);
+        if (i < 2) { px(sx - 1, sy, C_GOLD); px(sx + 1, sy, C_GOLD); px(sx, sy - 1, C_GOLD); px(sx, sy + 1, C_GOLD); }
+      }
+    }
+
+    var lines = [LINE1, LINE2];
+    for (var li = 0; li < 2; li++) {
+      if (li === 1 && age < 0.16) continue;
+      var text = lines[li];
+      var top = Math.round(H * 0.30) + li * (7 * s + 9);
+      var left = Math.round(W / 2 - lineWidth(text) / 2);
+      // hard pixel drop shadow for readability
+      drawString(text, left + off, top + off, C_SHADOW);
+      drawString(text, left, top, C_TEXT);
+    }
+  }
+
+  // ---------- main loop ----------
+  function loop(t) {
+    var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0.016;
+    lastT = t;
+    now += dt;
+    frame++;
+
+    if (pendingMsg && !messageVisible && now >= messageAt) {
+      pendingMsg = false;
+      messageVisible = true;
+      messageBorn = now;
+    }
+
+    emitTipSparks(dt);
+
+    drawSky();
+    drawStars();
+    drawGround();
+    drawStick();
+    drawTrail();
+    drawSparks(dt);
+    drawMessage();
+    drawTip();
+
+    requestAnimationFrame(loop);
+  }
+
+  layout();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
