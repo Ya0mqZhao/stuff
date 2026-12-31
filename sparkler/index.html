@@ -85,6 +85,10 @@
   var messageBorn = 0;
   var pendingMsg = false;
   var messageAt = 0;
+  var heartPoints = [];
+  var heartStarted = false; // true once the heart trace has begun for this message
+  var heartStartAt = 0;
+  var heartEmitAcc = 0;
 
   var now = 0, lastT = 0, frame = 0, emitAcc = 0;
 
@@ -127,6 +131,8 @@
   var TYPE_DELAY = 0.042;   // seconds per character
   var SPACE_PAUSE = 0.12;   // extra pause at each space
   var typeDoneAt = 0;       // time when the last character appears
+  var HEART_PAUSE = 0.5;    // wait after typing before the heart starts
+  var HEART_TRACE_TIME = 2.8; // seconds to trace the whole heart
 
   // ---------- helpers ----------
   function mulberry32(a) {
@@ -188,6 +194,11 @@
       layoutLine(LINES[li], Math.round(H * MSG_TOP) + li * MSG_STEP);
     }
 
+    // Heart outline, centered in the gap between message and sparkler tip.
+    heartPoints = buildHeart();
+    heartStarted = false;
+    heartEmitAcc = 0;
+
     trail.clear();
     sparks.length = 0;
   }
@@ -203,6 +214,37 @@
       messageChars.push({ ch: ch, x: left + i * 6 * MSG_SCALE, y: top, at: typeDoneAt });
       typeDoneAt += TYPE_DELAY + (ch === ' ' ? SPACE_PAUSE : 0);
     }
+  }
+
+  // Ordered pixel outline of a heart, from the top dip around and back.
+  function buildHeart() {
+    var pts = [], prev = -1, t, i, hx, hy;
+    var msgBottom = Math.round(H * MSG_TOP) + (LINES.length - 1) * MSG_STEP + 7 * MSG_SCALE;
+    var gapTop = msgBottom + 6;
+    var gapBot = tipY - 10;
+    var k = 1.5;
+    var lo = 1e9, hi = -1e9;
+    for (i = 0; i <= 360; i++) {
+      t = i / 360 * Math.PI * 2;
+      hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      if (-hy < lo) lo = -hy;
+      if (-hy > hi) hi = -hy;
+    }
+    var cy = Math.round((gapTop + gapBot) / 2 - k * (lo + hi) / 2);
+    for (i = 0; i <= 1440; i++) {
+      t = i / 1440 * Math.PI * 2;
+      hx = 16 * Math.pow(Math.sin(t), 3);
+      hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      var x = Math.round(W / 2 + k * hx);
+      var y = Math.round(cy - k * hy);
+      var key = y * 512 + x;
+      if (key !== prev) {
+        pts.push({ x: x, y: y, k: pts.length });
+        prev = key;
+      }
+    }
+    if (pts.length > 1 && pts[pts.length - 1].x === pts[0].x && pts[pts.length - 1].y === pts[0].y) pts.pop();
+    return pts;
   }
 
   // ---------- pixel primitives ----------
@@ -369,14 +411,17 @@
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
     if (messageVisible) {
-      // tap again: clear the message and the old trail, so the next touch writes
+      // tap again: clear the message, the heart and the old trail, so the next touch writes
       messageVisible = false;
       pendingMsg = false;
+      heartStarted = false;
+      heartEmitAcc = 0;
       clearTrail();
       return;
     }
     if (pendingMsg) {
       pendingMsg = false;
+      heartStarted = false;
       clearTrail();
     }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -554,6 +599,65 @@
     }
   }
 
+  // ---------- heart traced by the sparkler ----------
+  function updateHeart(dt) {
+    if (!heartStarted) return;
+    var age = now - heartStartAt;
+    if (age < 0 || age >= HEART_TRACE_TIME || !heartPoints.length) return;
+    var idx = Math.min(heartPoints.length - 1, Math.floor(age / HEART_TRACE_TIME * heartPoints.length));
+    var h = heartPoints[idx];
+    heartEmitAcc += dt * 38;
+    while (heartEmitAcc >= 1) {
+      heartEmitAcc -= 1;
+      var ang = Math.random() * Math.PI * 2;
+      var sp = 4 + Math.random() * 15;
+      spawnSpark(h.x, h.y, Math.cos(ang) * sp, Math.sin(ang) * sp - 2, 0.3 + Math.random() * 0.45, 28);
+    }
+  }
+
+  function drawHeart() {
+    if (!heartStarted) return;
+    var age = now - heartStartAt;
+    if (age < 0 || !heartPoints.length) return;
+    var n = heartPoints.length;
+    var prog = age / HEART_TRACE_TIME;
+    var full = prog >= 1;
+    var shown = full ? n : Math.min(n, Math.floor(prog * n) + 1);
+    var i, p, col, w, behind;
+    for (i = 0; i < shown; i++) {
+      p = heartPoints[i];
+      if (!full) {
+        behind = shown - 1 - i;
+        if (behind < 2) col = C_WHITE;
+        else if (behind < 7) col = C_PALE;
+        else if (behind < 16) col = C_YELLOW;
+        else if (((frame + p.k * 3) & 31) === 0) col = C_PALE;
+        else col = C_GOLD;
+      } else {
+        // full heart: flat-color pixel shimmer
+        w = (Math.sin(now * 2.6 + p.k * 0.85) + 1) / 2;
+        if (w > 0.86) col = C_WHITE;
+        else if (w > 0.62) col = C_PALE;
+        else if (w > 0.34) col = C_YELLOW;
+        else col = C_GOLD;
+      }
+      px(p.x, p.y, col);
+    }
+    // bright spark head at the moving point while tracing
+    if (!full) {
+      var h = heartPoints[shown - 1];
+      px(h.x, h.y, C_WHITE);
+      px(h.x - 1, h.y, C_PALE);
+      px(h.x + 1, h.y, C_PALE);
+      px(h.x, h.y - 1, C_PALE);
+      px(h.x, h.y + 1, C_PALE);
+      if ((frame & 1) === 0) {
+        px(h.x - 1, h.y - 1, C_ORANGE);
+        px(h.x + 1, h.y + 1, C_ORANGE);
+      }
+    }
+  }
+
   // ---------- main loop ----------
   function loop(t) {
     var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0.016;
@@ -565,15 +669,23 @@
       pendingMsg = false;
       messageVisible = true;
       messageBorn = now;
+      heartStartAt = now + typeDoneAt + HEART_PAUSE;
+      heartStarted = false;
+      heartEmitAcc = 0;
+    }
+    if (messageVisible && !heartStarted && now >= heartStartAt) {
+      heartStarted = true;
     }
 
     emitTipSparks(dt);
+    updateHeart(dt);
 
     drawSky();
     drawStars();
     drawGround();
     drawStick();
     drawTrail();
+    drawHeart();
     drawSparks(dt);
     drawMessage();
     drawTip();
